@@ -2,15 +2,10 @@
 
 namespace Database\Seeders;
 
-use App\Models\Account;
-use App\Models\AccountTransaction;
-use App\Models\ImportLog;
-use App\Models\Product;
 use App\Models\Role;
-use App\Models\Stock;
 use App\Models\User;
-use App\Models\Warehouse;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -50,138 +45,230 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        $patron = User::where('email', 'patron@demirtas.test')->first();
+        $patronId = User::where('email', 'patron@demirtas.test')->value('id');
+        $now = now();
 
-        // 3. Depolar
-        $merkezDepo = Warehouse::firstOrCreate(
-            ['code' => 'DPO-01'],
-            ['name' => 'Merkez Yapı Market Deposu', 'location' => 'Sivas Merkez Organize Sanayi', 'is_active' => true]
+        // 3. Depolar (warehouses)
+        DB::table('warehouses')->updateOrInsert(
+            ['code' => 'MERKEZ'],
+            ['name' => 'Merkez Yapı Market Deposu', 'created_at' => $now, 'updated_at' => $now]
         );
-        $santiyeDepo = Warehouse::firstOrCreate(
-            ['code' => 'DPO-02'],
-            ['name' => 'Kuzey Şantiye & Ağır Malzeme Sahası', 'location' => 'Kızılırmak Lojistik Alanı', 'is_active' => true]
+        DB::table('warehouses')->updateOrInsert(
+            ['code' => 'OSB'],
+            ['name' => 'OSB Ağır Malzeme & Şantiye Sahası', 'created_at' => $now, 'updated_at' => $now]
         );
 
-        // 4. Ürünler ve Stoklar (Birim çevrimli ve kritik stok seviyeli)
+        $merkezId = DB::table('warehouses')->where('code', 'MERKEZ')->value('id');
+        $osbId    = DB::table('warehouses')->where('code', 'OSB')->value('id');
+
+        // 4. Ürünler ve Stok Hareketleri (products & stock_movements)
         $products = [
             [
-                'sku' => 'YPI-001', 'name' => 'Portland Gri Çimento (50 Kg)', 'category' => 'Kaba İnşaat',
-                'unit' => 'Torba', 'alt_unit' => 'Palet', 'conversion_rate' => 40,
+                'code' => 'STK-1001', 'name' => 'Portland Gri Çimento (50 Kg)', 'category' => 'Kaba İnşaat',
+                'unit' => 'Torba', 'sub_unit' => 'kg', 'conversion_rate' => 50.0000,
                 'purchase_price' => 145.00, 'sale_price' => 185.00, 'vat_rate' => 20, 'critical_stock' => 100,
-                'merkez_qty' => 420, 'santiye_qty' => 180,
+                'barcode' => '869000100101', 'supplier_name' => 'İç Anadolu Çimento Sanayi',
+                'merkez_qty' => 420, 'osb_qty' => 180,
             ],
             [
-                'sku' => 'YPI-002', 'name' => 'Nervürlü İnşaat Demiri (12mm)', 'category' => 'Demir & Çelik',
-                'unit' => 'Kg', 'alt_unit' => 'Ton', 'conversion_rate' => 1000,
-                'purchase_price' => 23.50, 'sale_price' => 28.90, 'vat_rate' => 20, 'critical_stock' => 2000,
-                'merkez_qty' => 1450, 'santiye_qty' => 6500,
+                'code' => 'STK-1002', 'name' => 'Nervürlü İnşaat Demiri (12mm)', 'category' => 'Demir & Çelik',
+                'unit' => 'Ton', 'sub_unit' => 'kg', 'conversion_rate' => 1000.0000,
+                'purchase_price' => 23500.00, 'sale_price' => 28900.00, 'vat_rate' => 20, 'critical_stock' => 5,
+                'barcode' => '869000100102', 'supplier_name' => 'Karabük Demir Çelik',
+                'merkez_qty' => 3.5, 'osb_qty' => 14.0,
             ],
             [
-                'sku' => 'YPI-003', 'name' => 'Silikonlu Dış Cephe Boyası (15 Lt)', 'category' => 'Boya & İzolasyon',
-                'unit' => 'Kova', 'alt_unit' => 'Koli', 'conversion_rate' => 2,
+                'code' => 'STK-1003', 'name' => 'Silikonlu Dış Cephe Boyası (15 Lt)', 'category' => 'Boya & İzolasyon',
+                'unit' => 'Kova', 'sub_unit' => 'lt', 'conversion_rate' => 15.0000,
                 'purchase_price' => 1420.00, 'sale_price' => 1890.00, 'vat_rate' => 20, 'critical_stock' => 25,
-                'merkez_qty' => 18, 'santiye_qty' => 6,
+                'barcode' => '869000100103', 'supplier_name' => 'Anadolu Boya Kimya',
+                'merkez_qty' => 16, 'osb_qty' => 6,
             ],
             [
-                'sku' => 'YPI-004', 'name' => 'PPRC Temiz Su Borusu (20mm - 4m)', 'category' => 'Tesisat',
-                'unit' => 'Boy', 'alt_unit' => 'Paket', 'conversion_rate' => 25,
+                'code' => 'STK-1004', 'name' => 'PPRC Temiz Su Borusu (20mm - 4m)', 'category' => 'Tesisat',
+                'unit' => 'Boy', 'sub_unit' => 'm', 'conversion_rate' => 4.0000,
                 'purchase_price' => 48.00, 'sale_price' => 68.00, 'vat_rate' => 20, 'critical_stock' => 150,
-                'merkez_qty' => 310, 'santiye_qty' => 90,
+                'barcode' => '869000100104', 'supplier_name' => 'Ege Plastik Tesisat',
+                'merkez_qty' => 310, 'osb_qty' => 95,
             ],
         ];
 
         foreach ($products as $p) {
-            $product = Product::firstOrCreate(
-                ['sku' => $p['sku']],
+            DB::table('products')->updateOrInsert(
+                ['code' => $p['code']],
                 [
                     'name'            => $p['name'],
                     'category'        => $p['category'],
                     'unit'            => $p['unit'],
-                    'alt_unit'        => $p['alt_unit'],
+                    'sub_unit'        => $p['sub_unit'],
                     'conversion_rate' => $p['conversion_rate'],
                     'purchase_price'  => $p['purchase_price'],
                     'sale_price'      => $p['sale_price'],
                     'vat_rate'        => $p['vat_rate'],
                     'critical_stock'  => $p['critical_stock'],
-                    'is_active'       => true,
+                    'barcode'         => $p['barcode'],
+                    'supplier_name'   => $p['supplier_name'],
+                    'created_at'      => $now,
+                    'updated_at'      => $now,
                 ]
             );
 
-            Stock::firstOrCreate(
-                ['product_id' => $product->id, 'warehouse_id' => $merkezDepo->id],
-                ['quantity' => $p['merkez_qty']]
-            );
-            Stock::firstOrCreate(
-                ['product_id' => $product->id, 'warehouse_id' => $santiyeDepo->id],
-                ['quantity' => $p['santiye_qty']]
-            );
-        }
+            $productId = DB::table('products')->where('code', $p['code'])->value('id');
 
-        // 5. Cari Hesaplar ve Yaşlandırma İçin Vadesi Geçmiş Hareketler
-        $accounts = [
-            [
-                'code' => 'CRI-101', 'name' => 'Anadolu Yapı Müteahhitlik A.Ş.', 'type' => 'customer',
-                'tax_office' => 'Site Vergi Dairesi', 'tax_number' => '1234567890', 'phone' => '0532 111 22 33',
-                'risk_limit' => 250000.00, 'balance' => 148500.00, 'overdue_days' => 45,
-            ],
-            [
-                'code' => 'CRI-102', 'name' => 'Kızılırmak İnşaat & Hafriyat Ltd.', 'type' => 'customer',
-                'tax_office' => 'Kale Vergi Dairesi', 'tax_number' => '9876543210', 'phone' => '0533 444 55 66',
-                'risk_limit' => 120000.00, 'balance' => 116400.00, 'overdue_days' => 72,
-            ],
-            [
-                'code' => 'CRI-201', 'name' => 'İç Anadolu Çimento ve Demir Sanayi', 'type' => 'supplier',
-                'tax_office' => 'Merkez Vergi Dairesi', 'tax_number' => '5556667778', 'phone' => '0346 222 33 44',
-                'risk_limit' => 500000.00, 'balance' => -84200.00, 'overdue_days' => 15,
-            ],
-        ];
-
-        foreach ($accounts as $acc) {
-            $account = Account::firstOrCreate(
-                ['code' => $acc['code']],
-                [
-                    'name'       => $acc['name'],
-                    'type'       => $acc['type'],
-                    'tax_office' => $acc['tax_office'],
-                    'tax_number' => $acc['tax_number'],
-                    'phone'      => $acc['phone'],
-                    'risk_limit' => $acc['risk_limit'],
-                    'balance'    => $acc['balance'],
-                    'is_active'  => true,
-                ]
-            );
-
-            if ($account->transactions()->count() === 0) {
-                $amount = abs($acc['balance']);
-                AccountTransaction::create([
-                    'account_id'       => $account->id,
-                    'created_by'       => $patron?->id,
-                    'type'             => $acc['balance'] >= 0 ? 'debit' : 'credit',
-                    'amount'           => $amount,
-                    'currency'         => 'TRY',
-                    'exchange_rate'    => 1.0000,
-                    'amount_try'       => $amount,
-                    'description'      => 'Dönem başı malzeme sevkiyatı / fatura bakiyesi',
-                    'transaction_date' => now()->subDays($acc['overdue_days'])->toDateString(),
-                    'due_date'         => now()->subDays(max(0, $acc['overdue_days'] - 15))->toDateString(),
+            if (!DB::table('stock_movements')->where('product_id', $productId)->exists()) {
+                DB::table('stock_movements')->insert([
+                    [
+                        'product_id'     => $productId,
+                        'warehouse_id'   => $merkezId,
+                        'type'           => 'opening',
+                        'quantity'       => $p['merkez_qty'],
+                        'reference_type' => 'Import',
+                        'description'    => 'Devir stok girişi (Merkez Depo)',
+                        'created_by'     => $patronId,
+                        'movement_date'  => now()->subDays(10),
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ],
+                    [
+                        'product_id'     => $productId,
+                        'warehouse_id'   => $osbId,
+                        'type'           => 'opening',
+                        'quantity'       => $p['osb_qty'],
+                        'reference_type' => 'Import',
+                        'description'    => 'Devir stok girişi (OSB Depo)',
+                        'created_by'     => $patronId,
+                        'movement_date'  => now()->subDays(10),
+                        'created_at'     => $now,
+                        'updated_at'     => $now,
+                    ],
                 ]);
             }
         }
 
-        // 6. Eski Sistem Aktarım Raporu Kaydı (ImportLog)
-        ImportLog::firstOrCreate(
-            ['file_name' => 'demirtas_eski_kayitlar.xlsx'],
+        // 5. Cari Hesaplar ve Yaşlandırma Hareketleri (accounts & account_transactions)
+        $accounts = [
             [
-                'user_id'       => $patron?->id,
-                'total_rows'    => 48,
-                'success_count' => 46,
-                'error_count'   => 2,
-                'status'        => 'completed',
-                'error_details' => json_encode([
-                    ['row' => 19, 'error' => 'Vergi numarası 10 haneden kısa olduğu için satır atlandı.'],
-                    ['row' => 34, 'error' => 'Mükerrer ürün stok kodu (YPI-001) tespit edildi.'],
-                ], JSON_UNESCAPED_UNICODE),
-            ]
-        );
+                'code' => '120.01.001', 'name' => 'Anadolu Yapı Müteahhitlik A.Ş.', 'type' => 'customer',
+                'tax_number' => '1234567890', 'tax_office' => 'Site Vergi Dairesi', 'phone' => '0532 111 22 33',
+                'email' => 'muhasebe@anadoluyapi.com', 'city' => 'Sivas', 'district' => 'Merkez',
+                'risk_limit' => 250000.00, 'opening_balance' => 148500.00, 'salesperson_name' => 'Caner Öztürk',
+                'is_blocked' => false, 'overdue_days' => 45,
+            ],
+            [
+                'code' => '120.01.002', 'name' => 'Kızılırmak İnşaat & Hafriyat Ltd.', 'type' => 'customer',
+                'tax_number' => '9876543210', 'tax_office' => 'Kale Vergi Dairesi', 'phone' => '0533 444 55 66',
+                'email' => 'finans@kizilirmakinsaat.com', 'city' => 'Sivas', 'district' => 'Merkez',
+                'risk_limit' => 120000.00, 'opening_balance' => 116400.00, 'salesperson_name' => 'Caner Öztürk',
+                'is_blocked' => false, 'overdue_days' => 75,
+            ],
+            [
+                'code' => '120.01.003', 'name' => 'Yıldız Konut Yapı Kooperatifi', 'type' => 'customer',
+                'tax_number' => '4445556667', 'tax_office' => 'Site Vergi Dairesi', 'phone' => '0535 777 88 99',
+                'email' => 'info@yildizkoop.org', 'city' => 'Sivas', 'district' => 'Şarkışla',
+                'risk_limit' => 80000.00, 'opening_balance' => 84500.00, 'salesperson_name' => 'Caner Öztürk',
+                'is_blocked' => true, 'overdue_days' => 105,
+            ],
+            [
+                'code' => '320.01.001', 'name' => 'İç Anadolu Çimento ve Demir Sanayi', 'type' => 'supplier',
+                'tax_number' => '5556667778', 'tax_office' => 'Merkez Vergi Dairesi', 'phone' => '0346 222 33 44',
+                'email' => 'satis@icanadolucimento.com', 'city' => 'Kayseri', 'district' => 'Melikgazi',
+                'risk_limit' => 500000.00, 'opening_balance' => -92000.00, 'salesperson_name' => null,
+                'is_blocked' => false, 'overdue_days' => 15,
+            ],
+        ];
+
+        foreach ($accounts as $acc) {
+            $txDate = now()->subDays($acc['overdue_days'] + 15)->toDateString();
+            $dueDate = now()->subDays($acc['overdue_days'])->toDateString();
+
+            DB::table('accounts')->updateOrInsert(
+                ['code' => $acc['code']],
+                [
+                    'name'                  => $acc['name'],
+                    'type'                  => $acc['type'],
+                    'tax_number'            => $acc['tax_number'],
+                    'tax_office'            => $acc['tax_office'],
+                    'phone'                 => $acc['phone'],
+                    'email'                 => $acc['email'],
+                    'city'                  => $acc['city'],
+                    'district'              => $acc['district'],
+                    'risk_limit'            => $acc['risk_limit'],
+                    'is_unlimited_risk'     => false,
+                    'currency'              => 'TRY',
+                    'opening_balance'       => $acc['opening_balance'],
+                    'salesperson_name'      => $acc['salesperson_name'],
+                    'is_blocked'            => $acc['is_blocked'],
+                    'last_transaction_date' => $txDate,
+                    'created_at'            => $now,
+                    'updated_at'            => $now,
+                ]
+            );
+
+            $accountId = DB::table('accounts')->where('code', $acc['code'])->value('id');
+
+            if (!DB::table('account_transactions')->where('account_id', $accountId)->exists()) {
+                $amount = abs($acc['opening_balance']);
+                DB::table('account_transactions')->insert([
+                    'account_id'       => $accountId,
+                    'type'             => 'invoice',
+                    'document_no'      => 'GIB20260000' . $accountId,
+                    'debit'            => $acc['opening_balance'] >= 0 ? $amount : 0,
+                    'credit'           => $acc['opening_balance'] < 0 ? $amount : 0,
+                    'currency'         => 'TRY',
+                    'exchange_rate'    => 1.0000,
+                    'transaction_date' => $txDate,
+                    'due_date'         => $dueDate,
+                    'description'      => 'Dönem başı malzeme sevkiyat faturası',
+                    'created_at'       => $now,
+                    'updated_at'       => $now,
+                ]);
+            }
+        }
+
+        // 6. Eski Sistem Excel Aktarım Raporu (import_logs)
+        if (!DB::table('import_logs')->where('batch_id', 'BATCH-2026-DEMO-01')->exists()) {
+            DB::table('import_logs')->insert([
+                [
+                    'batch_id'          => 'BATCH-2026-DEMO-01',
+                    'sheet_name'        => 'Cariler',
+                    'row_number'        => 2,
+                    'record_identifier' => 'Anadolu Yapı Müteahhitlik A.Ş.',
+                    'status'            => 'imported',
+                    'reason'            => 'Kayıt eksiksiz doğrulandı ve cari kart oluşturuldu.',
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ],
+                [
+                    'batch_id'          => 'BATCH-2026-DEMO-01',
+                    'sheet_name'        => 'Cariler',
+                    'row_number'        => 14,
+                    'record_identifier' => 'Kızılırmak İnşaat & Hafriyat Ltd.',
+                    'status'            => 'corrected',
+                    'reason'            => 'Mükerrer cari kodu tespit edildi; otomatik olarak 120.01.002 kodu üretildi.',
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ],
+                [
+                    'batch_id'          => 'BATCH-2026-DEMO-01',
+                    'sheet_name'        => 'Ürünler',
+                    'row_number'        => 8,
+                    'record_identifier' => 'Portland Gri Çimento (50 Kg)',
+                    'status'            => 'corrected',
+                    'reason'            => 'Eski sistemdeki %18 KDV oranı güncel mevzuata göre %20 olarak düzeltildi.',
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ],
+                [
+                    'batch_id'          => 'BATCH-2026-DEMO-01',
+                    'sheet_name'        => 'Ürünler',
+                    'row_number'        => 23,
+                    'record_identifier' => 'Tanımsız Hurda Kalemi',
+                    'status'            => 'skipped',
+                    'reason'            => 'Birim bilgisi boş ve alış/satış fiyatı sıfır olduğu için satır atlandı.',
+                    'created_at'        => $now,
+                    'updated_at'        => $now,
+                ],
+            ]);
+        }
     }
 }
