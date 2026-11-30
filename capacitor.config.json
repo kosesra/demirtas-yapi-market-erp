@@ -1,9 +1,9 @@
-{
-    "appId": "com.demirtas.erp",
-    "appName": "Demirtas Yapi Market",
-    "webDir": "public",
-    "server": {
-        "url": "http://192.168.1.8:8000",
-        "cleartext": true
-    }
+﻿{
+  "appId": "com.demirtas.erp",
+  "appName": "Demirtaş ERP",
+  "webDir": "public",
+  "server": {
+    "url": "https://demirtas-yapi-market-erp-production.up.railway.app",
+    "cleartext": false
+  }
 }
