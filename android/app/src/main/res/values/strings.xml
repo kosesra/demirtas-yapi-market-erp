@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Demirtas Yapi Market</string>
+    <string name="title_activity_main">Demirtas Yapi Market</string>
+    <string name="package_name">com.demirtas.erp</string>
+    <string name="custom_url_scheme">com.demirtas.erp</string>
+</resources>
