@@ -1,4 +1,4 @@
-{!! '<' . '?xml version="1.0" encoding="UTF-8"?' . '>' !!}
+﻿{!! '<' . '?xml version="1.0" encoding="UTF-8"?' . '>' !!}
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
          xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
          xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
@@ -16,7 +16,7 @@
     <cac:AccountingSupplierParty>
         <cac:Party>
             <cac:PartyIdentification><cbc:ID schemeID="VKN">1234567890</cbc:ID></cac:PartyIdentification>
-            <cac:PartyName><cbc:Name>DEMİRTAŞ YAPI MARKET İNŞAAT MALZEMELERİ TOPTAN TİC. LTD. ŞTİ.</cbc:Name></cac:PartyName>
+            <cac:PartyName><cbc:Name>Vetra ERP İNŞAAT MALZEMELERİ TOPTAN TİC. LTD. ŞTİ.</cbc:Name></cac:PartyName>
             <cac:PostalAddress><cbc:CityName>Sivas</cbc:CityName><cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country></cac:PostalAddress>
         </cac:Party>
     </cac:AccountingSupplierParty>

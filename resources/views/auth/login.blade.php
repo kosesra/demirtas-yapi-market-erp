@@ -1,8 +1,8 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Giriş Yap | Demirtaş Yapı Market</title>
+    <title>Giriş Yap | Vetra ERP</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-dark d-flex align-items-center min-vh-100">
@@ -11,7 +11,7 @@
             <div class="col-md-5">
                 <div class="card shadow">
                     <div class="card-body p-4">
-                        <h4 class="text-center fw-bold mb-1">Demirtaş Yapı Market</h4>
+                        <h4 class="text-center fw-bold mb-1">Vetra ERP</h4>
                         <p class="text-center text-muted small mb-4">Ön Muhasebe, Stok ve Saha Satış Sistemi</p>
 
                         @if($errors->any())

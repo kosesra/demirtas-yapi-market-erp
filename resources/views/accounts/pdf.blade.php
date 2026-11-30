@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
@@ -11,7 +11,7 @@
     </style>
 </head>
 <body>
-    <h2>DEMİRTAŞ YAPI MARKET - CARİ HESAP EKSTRESİ</h2>
+    <h2>Vetra ERP - CARİ HESAP EKSTRESİ</h2>
     <p><strong>Cari Ünvanı:</strong> {{ $account->name }} ({{ $account->code }})<br>
     <strong>VKN / Daire:</strong> {{ $account->tax_number ?? '-' }} / {{ $account->tax_office ?? '-' }}<br>
     <strong>Düzenleme Tarihi:</strong> {{ now()->format('d.m.Y H:i') }} | <strong>TCMB EUR:</strong> {{ number_format($eurInfo['rate'], 4, ',', '.') }} ₺</p>

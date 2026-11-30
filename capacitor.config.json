@@ -1,4 +1,4 @@
-{
+﻿{
   "appId": "com.demirtas.erp",
   "appName": "Vetra ERP",
   "webDir": "public",
@@ -7,3 +7,4 @@
     "cleartext": false
   }
 }
+
