@@ -46,20 +46,11 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // 3. Önceki 4'lü deneme kayıtları varsa temizle
-        if (DB::table('import_logs')->where('batch_id', 'BATCH-2026-DEMO-01')->exists()) {
-            DB::table('import_logs')->where('batch_id', 'BATCH-2026-DEMO-01')->delete();
-            DB::table('account_transactions')->delete();
-            DB::table('accounts')->whereIn('code', ['120.01.001', '120.01.002', '120.01.003', '320.01.001'])->delete();
-            DB::table('stock_movements')->delete();
-            DB::table('products')->whereIn('code', ['STK-1001', 'STK-1002', 'STK-1003', 'STK-1004'])->delete();
-        }
-
-        // 4. Gerçek Excel dosyasını (demirtas_eski_kayitlar.xlsx) içe aktar
-        $excelPath = database_path('seeders/data/demirtas_eski_kayitlar.xlsx');
-        if (file_exists($excelPath) && DB::table('import_logs')->count() === 0) {
+        // 3. Gerçek Excel dosyasını göreceli yol ile içe aktar (ImportLegacyData tekrar çalışsa da mükerrer kayıt oluşturmaz)
+        $relativeExcelPath = 'database/seeders/data/demirtas_eski_kayitlar.xlsx';
+        if (file_exists(base_path($relativeExcelPath)) && DB::table('accounts')->count() === 0) {
             Artisan::call('app:import-legacy-data', [
-                'file' => $excelPath,
+                'file' => $relativeExcelPath,
             ]);
         }
     }
