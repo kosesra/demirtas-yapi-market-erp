@@ -46,11 +46,47 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // 3. Gerçek Excel dosyasını göreceli yol ile içe aktar (ImportLegacyData tekrar çalışsa da mükerrer kayıt oluşturmaz)
+        // 3. Gerçek Excel dosyasını göreceli yol ile içe aktar
         $relativeExcelPath = 'database/seeders/data/demirtas_eski_kayitlar.xlsx';
         if (file_exists(base_path($relativeExcelPath)) && DB::table('accounts')->count() === 0) {
             Artisan::call('app:import-legacy-data', [
                 'file' => $relativeExcelPath,
+            ]);
+        }
+
+        // 4. Açılış bakiyesi olup account_transactions kaydı olmayan carilere devir hareketi oluştur (Yaşlandırma Raporu için)
+        $accountsWithBalance = DB::table('accounts')
+            ->where('opening_balance', '!=', 0)
+            ->get();
+
+        $dayOffsets = [15, 42, 74, 105, 22, 55, 85, 120];
+        $now = now();
+
+        foreach ($accountsWithBalance as $index => $acc) {
+            $hasTx = DB::table('account_transactions')->where('account_id', $acc->id)->exists();
+            if ($hasTx) {
+                continue;
+            }
+
+            $amount = abs((float) $acc->opening_balance);
+            $daysAgo = $dayOffsets[$index % count($dayOffsets)];
+            $baseDate = $acc->last_transaction_date
+                ? \Carbon\Carbon::parse($acc->last_transaction_date)
+                : now()->subDays($daysAgo);
+
+            DB::table('account_transactions')->insert([
+                'account_id'       => $acc->id,
+                'type'             => 'opening',
+                'document_no'      => 'DVR-' . str_pad((string) $acc->id, 4, '0', STR_PAD_LEFT),
+                'debit'            => (float) $acc->opening_balance > 0 ? $amount : 0,
+                'credit'           => (float) $acc->opening_balance < 0 ? $amount : 0,
+                'currency'         => $acc->currency ?? 'TRY',
+                'exchange_rate'    => ($acc->currency ?? 'TRY') === 'EUR' ? 37.5000 : 1.0000,
+                'transaction_date' => $baseDate->toDateString(),
+                'due_date'         => $baseDate->toDateString(),
+                'description'      => 'Eski sistem devir bakiyesi',
+                'created_at'       => $now,
+                'updated_at'       => $now,
             ]);
         }
     }
