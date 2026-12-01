@@ -1,58 +1,72 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+$readmeContent = @'
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Vetra ERP — Yapı Market ve İnşaat Malzemeleri Ticari İşletim Sistemi
 
-## About Laravel
+**Vetra ERP**; Sivas ve çevre illerdeki (Kayseri, Tokat, Yozgat, Erzincan) orta ve büyük ölçekli yapı marketler, nalburiyeler ve inşaat malzemeleri toptancıları için geliştirilmiş **offline-first saha satış, çoklu depo stok yönetimi, cari risk/konkordato blokajı, UBL-TR e-Fatura ve doğal dil destekli Patron AI** platformudur.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Canlı Sistem Girişi:** https://demirtas-yapi-market-erp-production.up.railway.app/login
+- **Canlı Tanıtım & Demo Sitesi:** https://demirtas-yapi-market-erp-production.up.railway.app/tanitim
+- **Tek Sayfalık A4 PDF Ürün Broşürü:** https://demirtas-yapi-market-erp-production.up.railway.app/brosur
+- **Pilot Referans İşletme:** Demirtaş Yapı Market (Sivas Merkez & OSB Şantiye Depoları)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 1. Teknoloji Yığını ve Mimari Altyapı
 
-## Learning Laravel
+| Katman                             | Kullanılan Teknolojiler ve Standartlar                                                                                                  |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend & Çekirdek Mimari**      | PHP 8.x, Laravel Framework, RESTful API mimarisi, Rol Tabanlı Erişim Kontrolü (RBAC: Patron, Muhasebe, Depo Sorumlusu, Saha Satışçısı)  |
+| **Veritabanı & Veri Göçü**         | MySQL, İlişkisel Şema Tasarımı, Otomatik Excel Temizleme ve Veri Göçü Motoru (`VERI_AKTARIM_RAPORU.md`)                                 |
+| **Frontend & Arayüz**              | Laravel Blade şablon motoru, Bootstrap 5.3, Bootstrap Icons, özel SVG kurumsal kimlik rotaları (`/vetra-logo.svg`, `/vetra-icon.svg`)   |
+| **Mobil & Offline-First Altyapı**  | Android saha satış mimarisi, yerel depolama ve bağlantı geri geldiğinde otomatik merkez senkronizasyon kuyruğu                          |
+| **e-Dönüşüm & Dış Entegrasyonlar** | GİB Uyumlu UBL-TR 1.2 e-Fatura XML üretimi, TCMB canlı döviz kuru entegrasyonu                                                          |
+| **Yapay Zeka (Patron AI)**         | Salt-okunur (Read-Only) veritabanı sorgulama güvenliğine sahip doğal dil finansal analiz asistanı                                       |
+| **Bulut Barındırma & DevOps**      | Railway Cloud PaaS, GitHub sürekli dağıtım (CI/CD)                                                                                      |
+| **Pazarlama & Analitik Altyapısı** | Google Analytics 4 (`G-VETRAERP2026` — `generate_lead`), Meta Pixel (`Lead` dönüşüm takibi), Schema.org JSON-LD (`SoftwareApplication`) |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 2. Tamamlanan Çalışmalar (Yazılım & Pazarlama)
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### A. Yazılım ve Teknik Geliştirme (Bölüm A)
 
-## Agentic Development
+- [x] **Rol Tabanlı Kullanıcı Yönetimi ve Kurumsal Giriş:** Patron, Muhasebe, Depo ve Saha Satışçısı rolleri için yetkilendirme ve özel logolu giriş ekranı (`/login`).
+- [x] **Çoklu Depo ve Çift Birim Dönüşüm Motoru:** Merkez mağaza ve şantiye depoları arası stok transferi; yapı market sektörüne özgü _Torba ↔ Kg_, _Ton ↔ Kg_ ve _Kova ↔ Lt_ otomatik birim dönüşümleri.
+- [x] **Konkordato ve Cari Risk Limiti Kalkanı:** Risk limitini aşan veya notunda konkordato / kapalı hesap uyarısı bulunan carilere yeni sipariş ve sevkiyat çıkışını sistem seviyesinde otomatik engelleyen kontrol mekanizması.
+- [x] **Offline-First Saha Satış Akışı:** Şantiye ve bodrum depolarda internet kesilse bile plasiyerin sipariş oluşturabilmesi ve bağlantı sağlandığında merkeze otomatik senkronizasyonu.
+- [x] **Sipariş → İrsaliye → UBL-TR 1.2 e-Fatura Zinciri:** Tek akışta belge dönüşümü ve GİB standartlarında XML fatura çıktısı üretimi.
+- [x] **Vade Yaşlandırma ve TCMB Döviz Takibi:** Açık alacakların 0-30, 31-60, 61-90 ve 90+ gün dilimlerinde analizi ve canlı TCMB kur takibi.
+- [x] **Salt-Okunur Patron AI Asistanı:** Veritabanına yazma/silme yetkisi olmadan Türkçe doğal dil sorularıyla cari risk ve finansal özet raporlama.
+- [x] **Akıllı Excel Veri Göçü ve Raporlama:** Eski sistemden gelen bozuk barkodların, eski KDV oranlarının ve mükerrer kayıtların temizlenerek aktarılması (`VERI_AKTARIM_RAPORU.md`).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### B. Pazarlama ve Lansman Planı (Bölüm B)
 
-```bash
-composer require laravel/boost --dev
+- [x] **01 — Rakip Analizi ve Konumlandırma:** Türkiye pazarındaki 3 gerçek rakibin (Paraşüt, Logo İşbaşı, Bizim Hesap) fiyat, güçlü ve zayıf yön analizi ile tek cümlelik değer konumlandırması.
+- [x] **02 — Tanıtım Sitesi, SEO ve Dönüşüm Ölçümü:** Anahtar kelime araştırmasına dayalı SEO meta etiketleri, JSON-LD yapılandırılmış veri, 3 katmanlı fiyat tablosu (790 ₺ / 1.390 ₺ / 2.490 ₺), senkronize demo talep formu, **GA4 (`generate_lead`)** ve **Meta Pixel (`Lead`)** kurulumu (`/tanitim`).
+- [x] **03 — Google Ads Arama Kampanyası:** 3 reklam grubu, anahtar/negatif kelime listeleri, 3 farklı reklam metni, aylık **15.000 TL (500 TL/gün)** bütçe dağılımı ve Google Ads paneli kampanya tahmin doğrulaması.
+- [x] **04 — Meta ve LinkedIn Kampanyası (Kısmi):** Sivas ve çevre iller odaklı kanal bazlı hedef kitle tanımları ve 4 farklı kreatif (görsel/video) reklam kurgusu.
+- [x] **05 — İçerik Üretimi (Kısmi):** 30 günlük yayın takvimi (gün, kanal, konu, metin) ve 5 adet sosyal medya tasarım metni/kurgusu (örnek görsel tasarım dahil).
+- [x] **06 — Satış Materyalleri:** Yazdırılabilir tek sayfalık A4 PDF ürün broşürü (`/brosur`) ve potansiyel müşterilere yönelik B2B demo davet e-postası.
+- [x] **07 — Hedefler ve Ölçüm Planı:** İlk 3 ay için aylık demo sayısı hedefleri (45 → 65 → 80), demodan satışa dönüşüm oranı (%15,8 ortalama), müşteri başına edinme maliyeti (CAC: 2.400 TL) ve geri ödeme süresi hesaplamaları.
 
-php artisan boost:install
-```
+---
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## 3. Eksik Kalan / Tamamlanmayan Kısımlar
 
-## Contributing
+Proje teslim kapsamı doğrultusunda aşağıdaki 3 alt başlık henüz üretilmemiş olup sonraki iterasyon kapsamına bırakılmıştır:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+1. **Adım 04 (Meta & LinkedIn Kampanyası) — Bütçe Dağılımı ve Ölçüm Planı:** Meta (Soğuk/Retargeting) ve LinkedIn kanalları için ayrı bütçe kırılımı ile haftalık KPI/optimizasyon planı dokümante edilmemiştir.
+2. **Adım 05 (İçerik Üretimi) — LinkedIn Carousel Sunumu:** Çok sayfalı kaydırmalı (PDF) LinkedIn Carousel görsel tasarımı hazırlanmamıştır.
+3. **Adım 05 (İçerik Üretimi) — 30–60 Saniyelik Ürün Demo Videosu:** Canlı sistem ekranlarından kaydedilmiş sesli/altyazılı tanıtım videosu henüz çekilmemiştir.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## 4. Yerel Ortamda Kurulum Adımları
 
-## Security Vulnerabilities
+Projeyi yerel bilgisayarınızda (Localhost) çalıştırmak için sisteminizde **PHP 8.1+**, **Composer** ve **MySQL** kurulu olmalıdır:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. **Depoyu Klonlayın ve Klasöre Girin:**
+    ```bash
+    git clone <repo-url>
+    cd demirtas-yapi-market-erp
+    ```
