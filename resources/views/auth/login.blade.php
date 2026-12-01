@@ -11,14 +11,13 @@
             <div class="col-md-5">
                 <div class="card shadow">
                     <div class="card-body p-4">
-                        <h4 class="text-center fw-bold mb-1">Vetra ERP</h4>
-                        <p class="text-center text-muted small mb-4">Ön Muhasebe, Stok ve Saha Satış Sistemi</p>
+                        
 
                         @if($errors->any())
                             <div class="alert alert-danger py-2">{{ $errors->first() }}</div>
                         @endif
 
-                        <div class="text-center mb-3"><img src="/vetra-logo.svg" alt="Vetra ERP Logo" style="height: 56px; width: auto;"></div>
+                        <div class="text-center mb-3"><img src="/vetra-logo.svg" alt="Vetra ERP Logo" style="height: 68px; width: auto;" class="mb-2"></div>
 <form method="POST" action="{{ route('login.post') }}">
                             @csrf
                             <div class="mb-3">
@@ -47,5 +46,6 @@
     </div>
 </body>
 </html>
+
 
 
