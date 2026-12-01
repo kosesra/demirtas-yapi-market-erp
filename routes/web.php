@@ -56,3 +56,13 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:patron,muhasebe')->name('collections.store');
 });
 Route::view('/tanitim', 'landing')->name('landing');
+
+Route::get('/vetra-logo.svg', function () {
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 90" width="360" height="90"><defs><linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><rect x="6" y="10" width="70" height="70" rx="16" fill="#0f172a"/><path d="M23 28 L41 64 L59 28" fill="none" stroke="url(#amberGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41" cy="26" r="4.5" fill="#fbbf24"/><text x="92" y="54" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="38" fill="#0f172a" letter-spacing="-0.5">VETRA</text><rect x="228" y="25" width="66" height="32" rx="6" fill="#d97706"/><text x="261" y="47" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="19" fill="#ffffff" text-anchor="middle">ERP</text><text x="93" y="74" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="11.5" fill="#64748b" letter-spacing="1.2">SAHA &amp; DEPO İŞLETİM SİSTEMİ</text></svg>';
+    return response($svg, 200)->header('Content-Type', 'image/svg+xml');
+});
+
+Route::get('/vetra-icon.svg', function () {
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><rect width="512" height="512" rx="96" fill="#0f172a"/><path d="M136 156 L256 384 L376 156" fill="none" stroke="url(#g)" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="142" r="26" fill="#fbbf24"/></svg>';
+    return response($svg, 200)->header('Content-Type', 'image/svg+xml');
+});
