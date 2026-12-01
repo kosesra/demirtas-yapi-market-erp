@@ -55,3 +55,4 @@ Route::middleware('auth')->group(function () {
     Route::post('/collections', [TradeController::class, 'storeCollection'])
         ->middleware('role:patron,muhasebe')->name('collections.store');
 });
+Route::view('/tanitim', 'landing')->name('landing');
