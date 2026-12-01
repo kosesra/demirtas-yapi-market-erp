@@ -73,8 +73,7 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top border-bottom border-secondary">
         <div class="container">
             <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="#top">
-                <i class="bi bi-layers-half text-warning fs-4"></i>
-                <span>Vetra ERP</span>
+                <img src="{{ asset('images/vetra-icon.svg') }}" alt="Vetra ERP" width="32" height="32" class="rounded"><span>Vetra ERP</span>
             </a>
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
@@ -357,3 +356,4 @@
     </script>
 </body>
 </html>
+

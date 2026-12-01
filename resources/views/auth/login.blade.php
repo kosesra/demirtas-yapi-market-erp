@@ -18,7 +18,8 @@
                             <div class="alert alert-danger py-2">{{ $errors->first() }}</div>
                         @endif
 
-                        <form method="POST" action="{{ route('login.post') }}">
+                        <div class="text-center mb-3"><img src="{{ asset('images/vetra-logo.svg') }}" alt="Vetra ERP Logo" style="height: 56px; width: auto;"></div>
+<form method="POST" action="{{ route('login.post') }}">
                             @csrf
                             <div class="mb-3">
                                 <label class="form-label">E-posta Adresi</label>
@@ -46,3 +47,4 @@
     </div>
 </body>
 </html>
+
