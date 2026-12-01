@@ -66,7 +66,31 @@ Proje teslim kapsamı doğrultusunda aşağıdaki 3 alt başlık henüz üretilm
 Projeyi yerel bilgisayarınızda (Localhost) çalıştırmak için sisteminizde **PHP 8.1+**, **Composer** ve **MySQL** kurulu olmalıdır:
 
 1. **Depoyu Klonlayın ve Klasöre Girin:**
-    ```bash
-    git clone <repo-url>
-    cd demirtas-yapi-market-erp
-    ```
+   `git clone <repo-url>`
+   `cd demirtas-yapi-market`
+
+2. **PHP Bağımlılıklarını Yükleyin:**
+   `composer install`
+
+3. **Ortam Değişkenlerini (`.env`) Ayarlayın:**
+   `cp .env.example .env`
+   `php artisan key:generate`
+   _(Ardından `.env` dosyası içindeki `DB_DATABASE`, `DB_USERNAME` ve `DB_PASSWORD` alanlarını yerel MySQL veritabanı bilgilerinize göre düzenleyin.)_
+
+4. **Veritabanı Tablolarını ve Demirtaş Yapı Market Pilot Verilerini Yükleyin:**
+   `php artisan migrate --seed`
+
+5. **Geliştirme Sunucusunu Başlatın:**
+   `php artisan serve`
+   _(Tarayıcınızdan `[http://127.0.0.1:8000/login](http://127.0.0.1:8000/login)` veya `[http://127.0.0.1:8000/tanitim](http://127.0.0.1:8000/tanitim)` adreslerine erişebilirsiniz.)_
+
+---
+
+## 5. Test Kullanıcıları ve Giriş Bilgileri
+
+Hem canlı sunucuda hem de yerel kurulumda rol bazlı test yapmak için `/login` ekranından aşağıdaki hazır hesaplar kullanılabilir (**Ortak Parola:** `12345678`):
+
+- **Patron Hesabı:** `patron@demirtas.test`
+- **Muhasebe Hesabı:** `muhasebe@demirtas.test`
+- **Depo Sorumlusu:** `depo@demirtas.test`
+- **Saha Satışçısı:** `satisci@demirtas.test`
