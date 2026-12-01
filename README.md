@@ -94,3 +94,8 @@ Hem canlı sunucuda hem de yerel kurulumda rol bazlı test yapmak için `/login`
 - **Muhasebe Hesabı:** `muhasebe@demirtas.test`
 - **Depo Sorumlusu:** `depo@demirtas.test`
 - **Saha Satışçısı:** `satisci@demirtas.test`
+
+Yapay Zekâ Kullanım Beyanı
+
+Google Gemini: Proje süresince PHP/Laravel backend mimarisi ve hata ayıklama, Blade arayüz şablonları, kurumsal SVG logo tasarımları, tanıtım sayfası SEO/JSON-LD ve Google Analytics 4 / Meta Pixel dönüşüm kodları, 7 adımlı pazarlama ve lansman stratejisi dokümantasyonu, sosyal medya reklam görseli üretimi ve README.md teknik dokümantasyonunun hazırlanmasında geliştirme ve içerik asistanı olarak kullanılmıştır.
+CapCut video oluşturmak için kullanılmıştır.
