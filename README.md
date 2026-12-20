@@ -44,8 +44,8 @@
 - [x] **04 — Meta & LinkedIn Bütçe ve Haftalık Ölçüm Planı:** `docs/pazarlama/04_meta_linkedin_butce_ve_olcum_plani.md`
 - [x] **05 — 5 Hazır Sosyal Medya Tasarımı (1080×1080):** `docs/pazarlama/sosyal-medya/` (`01_whatsapp_siparislerine_son.jpg` – `05_ucretsiz_excel_aktarimi_demo.jpg`)
 - [x] **05 — 8 Sayfalık LinkedIn PDF Carousel:** `/carousel`, `/carousel/pdf` ve hazır PDF dosyası `docs/pazarlama/Vetra_ERP_LinkedIn_Carousel.pdf`
-- [x] **05 — Gerçek Ekranlı Ürün Demo Videosu (56 sn, Türkçe Seslendirmeli & Altyazılı):** `docs/pazarlama/Vetra_ERP_Urun_Demo_55sn.mp4` + senaryo (`05_urun_demo_video_senaryosu.md`) & altyazı (`05_urun_demo_altyazi.srt`)
-- [x] **Teslim — 5 Dakikalık Canlı Sistem Demo Videosu (4 dk 59 sn, Türkçe Seslendirmeli):** `docs/pazarlama/Vetra_ERP_Sistem_Demo_5dk.mp4`
+- [x] **05 — Gerçek Ekranlı Ürün Demo Videosu (46 sn, Gemini 3.8 TTS Doğal Türkçe Seslendirme & Altyazılı):** `docs/pazarlama/Vetra_ERP_Urun_Demo_55sn.mp4` + senaryo (`05_urun_demo_video_senaryosu.md`) & altyazı (`05_urun_demo_altyazi.srt`)
+- [x] **Teslim — Canlı Sistem Demo Videosu (4 dk 08 sn, Gemini 3.8 TTS Doğal Türkçe Seslendirme):** `docs/pazarlama/Vetra_ERP_Sistem_Demo_5dk.mp4`
 - [x] **06 — A4 PDF Ürün Broşürü:** `/brosur` (gerçek Demirtaş Yapı Market pilot metrikleriyle senkronize).
 
 ---
