@@ -319,7 +319,24 @@ class ErpWorkflowTest extends TestCase
         // Konkordato/Kapalı cariler bloke edilmiş olmalı
         $this->assertGreaterThanOrEqual(5, DB::table('accounts')->where('is_blocked', true)->count());
 
-        // İkinci kez çalıştırıldığında kayıt sayısı ASLA artmamalı!
+        // Eski seeder'dan kalmış DVR-XXXX açılış hareketi varsa import sırasında temizlenip bakiyeyi 2x yapmamalı
+        $acc81 = DB::table('accounts')->where('code', '120.01.081')->first();
+        DB::table('account_transactions')->insert([
+            'account_id' => $acc81->id,
+            'type' => 'opening',
+            'document_no' => 'DVR-0081',
+            'debit' => 12.50,
+            'credit' => 0,
+            'currency' => 'TRY',
+            'exchange_rate' => 1.0000,
+            'transaction_date' => '2025-03-10',
+            'due_date' => '2025-03-10',
+            'description' => 'Eski seeder mükerrer devir',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // İkinci kez çalıştırıldığında kayıt sayısı ASLA artmamalı ve eski DVR-0081 temizlenmeli!
         $exit2 = Artisan::call('app:import-legacy-data', [
             'file' => 'database/seeders/data/demirtas_eski_kayitlar.xlsx',
         ]);
@@ -329,6 +346,7 @@ class ErpWorkflowTest extends TestCase
         $this->assertEquals($products1, DB::table('products')->count());
         $this->assertEquals($stocks1, DB::table('stock_movements')->count());
         $this->assertEquals($txs1, DB::table('account_transactions')->count());
+        $this->assertEquals(12500.00, (float) DB::table('account_transactions')->where('account_id', $acc81->id)->sum(DB::raw('debit - credit')));
     }
 
     public function test_sql_injection_protection_and_read_only_ai_guard(): void

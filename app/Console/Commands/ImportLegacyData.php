@@ -461,6 +461,13 @@ class ImportLegacyData extends Command
 
     private function syncOpeningTransaction(int $accountId, float $balance, string $currency, string $txDate): void
     {
+        // Eski seeder'dan kalmış olabilecek mükerrer açılış kayıtlarını (ör. DVR-0001) temizle
+        DB::table('account_transactions')
+            ->where('account_id', $accountId)
+            ->where('type', 'opening')
+            ->where('document_no', '!=', 'DEVIR-2025')
+            ->delete();
+
         if (abs($balance) < 0.005) {
             DB::table('account_transactions')
                 ->where('account_id', $accountId)
