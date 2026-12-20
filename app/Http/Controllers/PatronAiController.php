@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class PatronAiController extends Controller
 {
@@ -156,41 +157,62 @@ class PatronAiController extends Controller
         $snapshot = $this->buildReadOnlyContext($q, $agingService, $tcmb);
 
         // 2. Gemini API Anahtarı varsa canlı LLM ile doğal dil yanıtı üret
-        $apiKey = (string) config('services.gemini.api_key');
+        $apiKey = trim((string) config('services.gemini.api_key'));
         if ($apiKey !== '') {
-            try {
-                $model = (string) config('services.gemini.model', 'gemini-2.5-flash');
-                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
+            $primaryModel = trim((string) config('services.gemini.model', 'gemini-2.5-flash')) ?: 'gemini-2.5-flash';
+            $candidateModels = array_values(array_unique([$primaryModel, 'gemini-2.5-flash-lite', 'gemini-2.0-flash']));
 
-                $systemPrompt = "Sen Demirtaş Yapı Market'in Vetra ERP sistemindeki salt-okunur (read-only) Patron İş Zekâsı Asistanısın. "
-                    . "Sana aşağıda veritabanından anlık çekilen GERÇEK ve GÜNCEL veriler JSON olarak veriliyor. "
-                    . "Sadece bu verilere dayanarak kısa, net, Türkçe ve rakamsal (₺ formatlı, birimli) yanıt ver. "
-                    . "Asla veri uydurma; veri 0 ise 0 olarak belirt. Asla yazma/silme işlemi yaptığını iddia etme.";
+            $systemPrompt = "Sen Demirtaş Yapı Market'in Vetra ERP sistemindeki salt-okunur (read-only) Patron İş Zekâsı Asistanısın. "
+                . "Sana aşağıda veritabanından anlık çekilen GERÇEK ve GÜNCEL veriler JSON olarak veriliyor. "
+                . "Sadece bu verilere dayanarak kısa, net, Türkçe ve rakamsal (₺ formatlı, birimli) yanıt ver. "
+                . "Asla veri uydurma; veri 0 ise 0 olarak belirt. Asla yazma/silme işlemi yaptığını iddia etme.";
 
-                $response = Http::timeout(15)->post($endpoint, [
-                    'contents' => [[
-                        'role' => 'user',
-                        'parts' => [[
-                            'text' => $systemPrompt . "\n\nCANLI ERP VERİSİ:\n" . json_encode($snapshot, JSON_UNESCAPED_UNICODE) . "\n\nPATRON SORUSU: " . $question,
-                        ]],
-                    ]],
-                    'generationConfig' => [
+            $promptText = $systemPrompt . "\n\nCANLI ERP VERİSİ:\n" . json_encode($snapshot, JSON_UNESCAPED_UNICODE) . "\n\nPATRON SORUSU: " . $question;
+
+            foreach ($candidateModels as $model) {
+                try {
+                    $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+                    $genConfig = [
                         'temperature' => 0.2,
-                        'maxOutputTokens' => 700,
-                    ],
-                ]);
+                        'maxOutputTokens' => 1500,
+                    ];
+                    if (str_contains($model, '2.5')) {
+                        $genConfig['thinkingConfig'] = ['thinkingBudget' => 0];
+                    }
 
-                if ($response->successful()) {
-                    $text = data_get($response->json(), 'candidates.0.content.parts.0.text');
-                    if (is_string($text) && trim($text) !== '') {
-                        return response()->json([
-                            'answer' => trim($text),
-                            'mode' => 'GEMINI_READ_ONLY',
+                    $response = Http::timeout(20)
+                        ->withHeaders(['x-goog-api-key' => $apiKey])
+                        ->post($endpoint, [
+                            'contents' => [[
+                                'role' => 'user',
+                                'parts' => [['text' => $promptText]],
+                            ]],
+                            'generationConfig' => $genConfig,
+                        ]);
+
+                    if ($response->successful()) {
+                        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
+                        $text = collect($parts)->pluck('text')->filter()->implode("\n");
+                        if (trim($text) !== '') {
+                            return response()->json([
+                                'answer' => trim($text),
+                                'mode' => 'GEMINI_READ_ONLY',
+                                'model' => $model,
+                            ]);
+                        }
+                    } else {
+                        Log::warning('Patron AI Gemini call failed', [
+                            'model' => $model,
+                            'status' => $response->status(),
+                            'error' => data_get($response->json(), 'error.message'),
                         ]);
                     }
+                } catch (\Throwable $e) {
+                    Log::warning('Patron AI Gemini exception', [
+                        'model' => $model,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
-            } catch (\Throwable) {
-                // LLM erişilemezse aşağıdaki canlı veritabanı analizine düş
             }
         }
 
