@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Giriş Yap | Vetra ERP</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
@@ -11,34 +12,26 @@
             <div class="col-md-5">
                 <div class="card shadow">
                     <div class="card-body p-4">
-                        
-
                         @if($errors->any())
                             <div class="alert alert-danger py-2">{{ $errors->first() }}</div>
                         @endif
 
-                        <div class="text-center mb-3"><img src="/vetra-logo.svg" alt="Vetra ERP Logo" style="height: 68px; width: auto;" class="mb-2"></div>
-<form method="POST" action="{{ route('login.post') }}">
+                        <div class="text-center mb-3">
+                            <img src="/vetra-logo.svg" alt="Vetra ERP Logo" style="height: 68px; width: auto;" class="mb-2">
+                        </div>
+
+                        <form method="POST" action="{{ route('login.post') }}">
                             @csrf
                             <div class="mb-3">
-                                <label class="form-label">E-posta Adresi</label>
-                                <input type="email" name="email" value="{{ old('email', 'patron@demirtas.test') }}" class="form-control" required>
+                                <label class="form-label" for="email">E-posta Adresi</label>
+                                <input id="email" type="email" name="email" value="{{ old('email') }}" class="form-control" placeholder="ornek@firma.com" autocomplete="username" required autofocus>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Parola</label>
-                                <input type="password" name="password" value="12345678" class="form-control" required>
+                                <label class="form-label" for="password">Parola</label>
+                                <input id="password" type="password" name="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
                             </div>
                             <button type="submit" class="btn btn-primary w-100">Giriş Yap</button>
                         </form>
-
-                        <hr>
-                        <div class="small text-muted">
-                            <strong>Test Kullanıcıları (Parola: 12345678):</strong><br>
-                            • patron@demirtas.test (Patron)<br>
-                            • muhasebe@demirtas.test (Muhasebe)<br>
-                            • depo@demirtas.test (Depo Sorumlusu)<br>
-                            • satisci@demirtas.test (Saha Satışçısı)
-                        </div>
                     </div>
                 </div>
             </div>
@@ -46,6 +39,3 @@
     </div>
 </body>
 </html>
-
-
-

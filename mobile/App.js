@@ -38,8 +38,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
 
   // Login state
-  const [email, setEmail] = useState('satisci@demirtas.test');
-  const [password, setPassword] = useState('12345678');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   // Offline-cached ERP catalog
   const [customers, setCustomers] = useState([]);
@@ -304,9 +304,9 @@ export default function App() {
           <Text style={styles.label}>Sunucu Adresi</Text>
           <TextInput style={styles.input} value={apiUrl} onChangeText={setApiUrl} autoCapitalize="none" />
           <Text style={styles.label}>E-Posta</Text>
-          <TextInput style={styles.input} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+          <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="ornek@firma.com" autoCapitalize="none" keyboardType="email-address" />
           <Text style={styles.label}>Parola</Text>
-          <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry />
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="Parolanız" secureTextEntry />
           <TouchableOpacity style={styles.primaryBtn} onPress={handleLogin} disabled={loading}>
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>Giriş Yap</Text>}
           </TouchableOpacity>

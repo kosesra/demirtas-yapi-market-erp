@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -20,16 +22,29 @@ class AuthController extends Controller
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
-            'password' => ['required'],
+            'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt($credentials)) {
+        $throttleKey = 'login:' . Str::lower($credentials['email']) . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()->withErrors([
+                'email' => "Çok fazla başarısız giriş denemesi yapıldı. Lütfen {$seconds} saniye sonra tekrar deneyin.",
+            ])->onlyInput('email');
+        }
+
+        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true])) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             AuditLogService::record('login', 'User', Auth::id(), null, ['email' => $credentials['email']]);
 
             return redirect()->intended(route('dashboard'));
         }
+
+        RateLimiter::hit($throttleKey, 60);
 
         return back()->withErrors([
             'email' => 'Girdiğiniz e-posta veya parola hatalı.',

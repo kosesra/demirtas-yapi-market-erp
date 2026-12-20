@@ -416,4 +416,59 @@ class ErpWorkflowTest extends TestCase
 
         $this->assertEquals(1, DB::table('demo_requests')->count());
     }
+
+    public function test_security_controls_password_hashing_xss_csrf_headers_and_clean_login_page(): void
+    {
+        // 1. Parolalar düz metin değil, Bcrypt/hash olarak saklanmalı
+        $rawHash = DB::table('users')->where('id', $this->patron->id)->value('password');
+        $this->assertNotEquals('12345678', $rawHash);
+        $this->assertTrue(Hash::check('12345678', $rawHash));
+
+        // 2. Giriş sayfasında test e-postaları veya parolaları açıkta yer almamalı ve güvenlik başlıkları dönmeli
+        $loginPage = $this->get('/login');
+        $loginPage->assertStatus(200);
+        $loginPage->assertDontSee('12345678');
+        $loginPage->assertDontSee('patron@demirtas.test');
+        $loginPage->assertDontSee('muhasebe@demirtas.test');
+        $loginPage->assertDontSee('depo@demirtas.test');
+        $loginPage->assertDontSee('satisci@demirtas.test');
+        $loginPage->assertHeader('X-Content-Type-Options', 'nosniff');
+        $loginPage->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $loginPage->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        // 3. Pasif kullanıcı giriş yapamamalı
+        $inactive = User::create([
+            'role_id' => $this->satisci->role_id,
+            'name' => 'Pasif Kullanıcı',
+            'email' => 'pasif@test.local',
+            'password' => Hash::make('12345678'),
+            'is_active' => false,
+        ]);
+        $this->post('/login', ['email' => $inactive->email, 'password' => '12345678'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // 4. XSS koruması: zararlı script etiketi escape edilerek basılmalı (raw script dönmemeli)
+        DB::table('accounts')->insert([
+            'code' => '120.99.999',
+            'name' => '<script>alert("xss")</script> Test Firma',
+            'type' => 'customer',
+            'currency' => 'TRY',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $accountsResp = $this->actingAs($this->patron)->get('/accounts');
+        $accountsResp->assertStatus(200);
+        $accountsResp->assertDontSee('<script>alert("xss")</script>', false);
+        $accountsResp->assertSee('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;', false);
+
+        // 5. CSRF koruması: Laravel 13 PreventRequestForgery (CSRF) middleware web grubunda aktif olmalı ve login formunda _token bulunmalı
+        $loginPage->assertSee('name="_token"', false);
+        $webMiddleware = app('router')->getMiddlewareGroups()['web'] ?? [];
+        $hasCsrf = collect($webMiddleware)->contains(
+            fn ($m) => str_contains($m, 'PreventRequestForgery') || str_contains($m, 'VerifyCsrfToken') || str_contains($m, 'ValidateCsrfToken')
+        );
+        $this->assertTrue($hasCsrf, 'Web middleware grubunda CSRF doğrulaması aktif olmalıdır.');
+    }
 }
