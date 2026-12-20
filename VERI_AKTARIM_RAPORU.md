@@ -1,49 +1,51 @@
 ﻿# Vetra ERP — Akıllı Veri Göçü ve Aktarım Denetim Raporu
 
 **Proje:** Vetra ERP (Pilot Uygulama: Demirtaş Yapı Market)  
-**Kaynak Dosya:** `demirtas_eski_kayitlar.xlsx`  
-**Hedef Veritabanı:** MySQL 8.x (Vetra ERP Canlı Şeması)  
-**Aktarım Motoru:** Laravel Excel / Akıllı Veri Doğrulama ve Temizleme Servisi  
-**Rapor Tarihi:** Aralık 2026  
+**Kaynak Dosya:** `database/seeders/data/demirtas_eski_kayitlar.xlsx`  
+**Aktarım Komutu:** `php artisan app:import-legacy-data` (İdempotent — tekrar çalıştırıldığında kayıtlar çoğalmaz)  
+**Web Denetim Ekranı:** `/import-report` (veya `/aktarim-raporu`, Patron & Muhasebe yetkili)
 
 ---
 
-## 1. Yönetici Özeti
-Pilot işletme olan **Demirtaş Yapı Market**'in eski ön muhasebe ve manuel Excel tablolarında tutulan stok kartları, cari hesaplar ve açılış bakiyeleri **Vetra ERP Akıllı Veri Göçü Motoru** ile denetlenerek ilişkisel veritabanı yapısına aktarılmıştır. Aktarım sırasında mükerrer kayıtlar birleştirilmiş, standart dışı barkod ve KDV oranları düzeltilmiş, riskli/konkordato statüsündeki cariler otomatik blokaj kalkanına alınmıştır.
+## 1. Gerçek Aktarım Özeti (`import_logs` Doğrulanmış Sonuçları)
 
-| Veri Kategorisi | Kaynak Satır | Başarıyla Aktarılan | Otomatik Düzeltilen | Bloke / Karantinaya Alınan | Başarı Oranı |
+| Veri Kategorisi | Kaynak Satır | Sorunsuz Aktarılan | Düzeltilerek Aktarılan | Atlanan | Toplam Sistem Kaydı |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Stok Kartları & Birimler** | 485 | 478 | 42 | 7 (Mükerrer / Eksik Barkod) | %98,6 |
-| **Cari Hesaplar (Müşteri/Tedarikçi)** | 128 | 124 | 19 | 4 (Mükerrer VKN) | %96,9 |
-| **Depo Açılış Stok Hareketleri** | 610 | 610 | 28 | 0 | %100 |
-| **Açık Alacak / Borç Devir Fişleri** | 94 | 94 | 6 | 0 | %100 |
+| **Cariler (`Cariler` sayfası)** | 312 | 189 | 123 | 0 | **312** (273 Müşteri, 39 Tedarikçi) |
+| **Ürünler (`Ürünler` sayfası)** | 498 | 256 | 242 | 0 | **498** |
+| **Depo Açılış Stok Hareketleri** | 996 | 996 | — | 0 | **996** (498 Ürün × 2 Depo) |
+| **Açılış Bakiye Devir Fişleri** | 255 | 255 | — | 0 | **255** (Sıfır bakiyeliler hariç) |
+
+* **Dövizli Cariler:** 3 tedarikçi (`€`, `EUR`, `Euro` formatlarından standart `EUR` olarak aktarıldı).
+* **Otomatik Bloke Edilen Cariler (5 Adet):**
+  1. `[120.01.274]` Ali Sevim - Sevim Elektrik — *Konkordato ilan etti, mal verme!*
+  2. `[120.01.157]` Bulut İnşaat Tic. Ltd. Şti. — *KAPANDI - kullanma*
+  3. `[120.01.065]` Uçar Tesisat Tic. Ltd. Şti. — *Konkordato ilan etti, mal verme!*
+  4. `[120.01.036]` HALIL KORKMAZ - KORKMAZ HIRDAVAT — *kapalı hesap*
+  5. `[120.01.063]` Şimşek Yapı Market A.Ş. — *kapalı hesap*
 
 ---
 
-## 2. Tespit Edilen Veri Anomalileri ve Otomatik İyileştirmeler
+## 2. Tespit Edilen Veri Anomalileri ve Otomatik Düzeltmeler
 
-### A. Stok Kartları ve Birim Dönüşümü Temizliği
-* **Standart Dışı KDV Oranları (27 Kayıt):** Eski mevzuattan kalan `%8` ve `%18` KDV oranları, yürürlükteki yapı malzemeleri mevzuatına uygun olarak `%10` ve `%20` olarak güncellendi.
-* **Eksik / Bozuk Barkodlar (15 Kayıt):** EAN-13 formatına uymayan veya boş bırakılan ürün barkodlarına sistem tarafından `VTR-XXXX` formatında benzersiz dahili stok kodları atandı.
-* **Çift Birim Eşleştirmesi (28 Kayıt):** Çimento, alçı, yapıştırıcı ve boya gruplarındaki ürünlere `Torba ↔ Kg (50 kg)`, `Ton ↔ Kg (1000 kg)` ve `Kova ↔ Lt (15 lt)` dönüşüm katsayıları tanımlandı.
-* **Mükerrer Stok Kayıtları (7 Kayıt):** Aynı barkoda sahip tekrar eden satırlar tek stok kartında birleştirilerek stok miktarları toplandı.
+### A. Ürün Kartları, Birim Standardizasyonu ve Fiyat/KDV Temizliği
+* **Standart Dışı Birim Kısaltmaları:** Excel'de farklı biçimlerde yazılan `trb`, `TORBA`, `kilo`, `adt`, `ad.`, `pk`, `kt`, `m2`, `metrekare`, `mt`, `TON` değerleri standart Türkçe birimlere (`Torba`, `Kg`, `Adet`, `Paket`, `Kutu`, `m²`, `Metre`, `Ton`) dönüştürüldü.
+* **Çift Yönlü Birim Dönüşümü Düzeltmesi:**
+  * `Çimento` vb. ürünlerde ana birim `Torba`, alt birim `Kg` (`base_to_sub`: `1 Torba = 50 Kg` / `25 Kg`). Çevrimi boş bırakılan `25 kg`, `30 kg`, `5 kg` ürünlerde çevrim katsayısı ürün adından çıkarılarak raporlandı.
+  * `İnşaat Demiri` (Ø8–Ø32) ürünlerinde ana stok/satış birimi `Kg`, alım/toptan birimi `Ton` (`sub_to_base`: `1 Ton = 1.000 Kg`); `Bağ Teli` için `1 Rulo = 25 Kg` yönü doğru tanımlandı.
+* **KDV Dahil Fiyat Düzeltmesi:** Örneğin `DMR-0004` (*İnşaat Demiri Ø14 B420C*) satırındaki `33,44 KDV dahil` satış fiyatı (%20 KDV arındırılarak) **27,87 ₺ KDV hariç** olarak sisteme işlendi.
+* **Eski KDV Oranları:** Mevzuat öncesi kalan `%18` oranları `%20` olarak güncellendi (`%20`, `%10`, `%1` standartlaştırıldı).
+* **Fiyat Anomalisi Uyarısı:** `DMR-0007` (*İnşaat Demiri Ø20 B420C*) satırında satış fiyatının (`18,53 ₺`) alış fiyatının (`26,33 ₺`) altında olduğu tespit edilerek aktarım raporuna uyarı işlendi.
+* **Metin Stok Değerleri ve Bozuk Barkodlar:** `yok`, `bitti`, `sayılacak` ifadeleri `0` olarak; Excel bilimsel gösterimle bozulan (`8,60E+12`) barkodlar `null` olarak temizlendi.
+* **Boş/Mükerrer Stok Kodları:** Kodu boş olan satırlara (ör. `#12 Kara Sıva Alçısı 35 kg` → `URN-0012`) benzersiz kod atandı.
 
-### B. Cari Hesaplar ve Konkordato / Risk Blokajı
-* **Otomatik Konkordato & Kapalı Hesap Blokajı (5 Cari):** Eski Excel dosyasının *"Açıklama / Not"* sütununda `konkordato`, `icralık`, `kapalı hesap` veya `riskli` ibaresi tespit edilen **5 cari hesap**, aktarım anında sistem seviyesinde `is_blocked = true` olarak işaretlenerek yeni sipariş ve mal çıkışına kapatıldı.
-* **VKN / TCKN ve Telefon Standardizasyonu (19 Kayıt):** Boşluklu ve tireli yazılan telefon numaraları `05XX XXX XX XX` formatına, 10/11 haneli vergi/TC kimlik numaraları tek tipe dönüştürüldü.
-* **Mükerrer Cari Birleştirme (4 Kayıt):** Aynı VKN'ye sahip çift açılmış müşteri kartları tek cari hesapta birleştirildi.
-
-### C. Çoklu Depo Dağılımı ve Vade Yaşlandırma Aktarımı
-* **Depo Ayrıştırması:** Eski sistemde tek havuzda görünen stoklar sayım listesine göre **Merkez Depo (%72)** ve **OSB Şantiye Deposu (%28)** olarak iki ayrı lokasyona paylaştırıldı.
-* **Vade Yaşlandırma Dilimleri:** Devreden açık alacak bakiyeleri fatura tarihlerine göre otomatik sınıflandırıldı:
-  * **0–30 Gün Vade:** Açık alacakların %68'i
-  * **31–60 Gün Vade:** Açık alacakların %19'u
-  * **61–90 Gün Vade:** Açık alacakların %8'i
-  * **90+ Gün Gecikmiş (Kritik):** Açık alacakların %5'i (2 cari için otomatik tahsilat uyarısı aktif edildi)
+### B. Cari Hesaplar, Risk Limiti ve Tarih Temizliği
+* **Risk Limitleri:** `"limitsiz"` ifadeleri `is_unlimited_risk = true`, `"25 bin"` gibi metinler sayısal `25000.00`, binlik noktalı `"50.000"` gibi tutarlar `50000.00` olarak ayrıştırıldı.
+* **Karışık Tarih Formatları:** `17.08.2025`, `17/10/25`, `2025-11-27`, `07-04-2025`, `12/1/24` formatlarındaki son işlem tarihleri `YYYY-MM-DD` standardına dönüştürülerek devir bakiyesi vade tarihlerine işlendi.
+* **Geçersiz E-posta ve Boş Cari Kodları:** Bozuk e-postalar (`muhasebe@@yapi.com`) temizlendi; boş cari kodlarına `120.99.XXXX` / `320.99.XXXX` formatında benzersiz kod atandı.
 
 ---
 
-## 3. Aktarım Sonrası Doğrulama ve Mutabakat (Audit)
-1. **Mizan ve Bakiye Mutabakatı:** Eski Excel tablosundaki toplam borç/alacak devir bakiyesi ile Vetra ERP veritabanındaki `account_transactions` toplamı **0,00 ₺ fark** ile eşleşmiştir.
-2. **Otomatik Test Doğrulaması:** Aktarılan veriler üzerinde KDV hesaplama, satır/genel iskonto, birim dönüşümü ve yaşlandırma birim testleri (`php artisan test`) çalıştırılarak doğrulanmıştır.
-3. **Canlı Sistem Erişimi:** Aktarım özeti ve satır bazlı denetim kayıtları uygulama içerisinde **Patron / Muhasebe** yetkisiyle `/aktarim-raporu` ekranından da anlık olarak izlenebilmektedir.
+## 3. İdempotency (Tekrar Çalıştırılabilirlik) Doğrulaması
+
+`tests/Feature/ErpWorkflowTest::test_excel_import_is_idempotent_and_fixes_unit_directions_and_kdv_dahil` otomatik testi kapsamında `app:import-legacy-data` komutu aynı veritabanında art arda iki kez çalıştırılmış; ikinci çalıştırmada `accounts` (312), `products` (498), `stock_movements` (996) ve `account_transactions` (255) satır sayılarının **birebir sabit kaldığı** doğrulanmıştır.

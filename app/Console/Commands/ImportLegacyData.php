@@ -2,6 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Services\AuditLogService;
+use App\Services\UnitConversionService;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -10,12 +13,18 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class ImportLegacyData extends Command
 {
-    protected $signature = 'app:import-legacy-data {file=storage/app/demirtas_eski_kayitlar.xlsx}';
-    protected $description = 'Eski Excel kayıtlarını temizleyerek, raporlayarak ve mükerrer kayıt oluşturmadan aktarır';
+    protected $signature = 'app:import-legacy-data {file=database/seeders/data/demirtas_eski_kayitlar.xlsx}';
+    protected $description = 'Eski Excel kayıtlarını temizleyerek, birim dönüşümlerini düzelterek, raporlayarak ve mükerrer kayıt oluşturmadan aktarır';
+
+    public function __construct(private readonly UnitConversionService $unitService)
+    {
+        parent::__construct();
+    }
 
     public function handle(): int
     {
-        $filePath = base_path($this->argument('file'));
+        $fileArg = (string) $this->argument('file');
+        $filePath = file_exists($fileArg) ? $fileArg : base_path($fileArg);
 
         if (!file_exists($filePath)) {
             $this->error("Dosya bulunamadı: {$filePath}");
@@ -25,12 +34,12 @@ class ImportLegacyData extends Command
         $batchId = 'IMP-' . now()->format('Ymd-His');
         $this->info("Aktarım başlatılıyor... Oturum Kodu: {$batchId}");
 
-        // 1. Önce iki depoyu garanti altına al (Tekrar çalışsa da çoğalmaz)
+        // 1. İki depoyu garanti altına al (Idempotent)
         DB::table('warehouses')->updateOrInsert(['code' => 'MERKEZ'], ['name' => 'Merkez Depo', 'updated_at' => now(), 'created_at' => now()]);
         DB::table('warehouses')->updateOrInsert(['code' => 'OSB'], ['name' => 'Organize Sanayi Depo', 'updated_at' => now(), 'created_at' => now()]);
 
-        $merkezId = DB::table('warehouses')->where('code', 'MERKEZ')->value('id');
-        $osbId = DB::table('warehouses')->where('code', 'OSB')->value('id');
+        $merkezId = (int) DB::table('warehouses')->where('code', 'MERKEZ')->value('id');
+        $osbId = (int) DB::table('warehouses')->where('code', 'OSB')->value('id');
 
         $spreadsheet = IOFactory::load($filePath);
 
@@ -39,12 +48,17 @@ class ImportLegacyData extends Command
             $this->importProducts($spreadsheet->getSheetByName('Ürünler')->toArray(), $batchId, $merkezId, $osbId);
         });
 
-        // Özet Raporu Ekrana Bas
         $stats = DB::table('import_logs')
             ->where('batch_id', $batchId)
             ->selectRaw('sheet_name, status, COUNT(*) as total')
             ->groupBy('sheet_name', 'status')
             ->get();
+
+        AuditLogService::record('import', 'LegacyExcel', null, null, [
+            'batch_id' => $batchId,
+            'file' => basename($filePath),
+            'stats' => $stats->toArray(),
+        ]);
 
         $this->newLine();
         $this->info("=== AKTARIM TAMAMLANDI ({$batchId}) ===");
@@ -58,13 +72,17 @@ class ImportLegacyData extends Command
     private function importAccounts(array $rows, string $batchId): void
     {
         $usedCodes = [];
+        $seenNameTypes = [];
 
         foreach ($rows as $index => $row) {
-            if ($index === 0) continue; // Başlık satırını atla
+            if ($index === 0) {
+                continue;
+            }
             $excelRow = $index + 1;
 
             $rawCode = trim((string) ($row[0] ?? ''));
-            $name = trim((string) ($row[1] ?? ''));
+            $rawName = (string) ($row[1] ?? '');
+            $name = preg_replace('/\s+/', ' ', trim($rawName));
 
             if ($name === '') {
                 $this->logImport($batchId, 'Cariler', $excelRow, '(Boş)', 'skipped', 'Cari ünvanı boş olduğu için atlandı.');
@@ -72,10 +90,20 @@ class ImportLegacyData extends Command
             }
 
             $reasons = [];
+            if ($name !== trim($rawName)) {
+                $reasons[] = 'Ünvandaki fazla boşluklar temizlendi.';
+            }
 
             // Tipi standartlaştırma
             $rawType = mb_strtolower(trim((string) ($row[2] ?? '')));
             $type = str_starts_with($rawType, 't') ? 'supplier' : 'customer';
+
+            $nameTypeKey = mb_strtolower($name) . '|' . $type;
+            if (isset($seenNameTypes[$nameTypeKey])) {
+                $this->logImport($batchId, 'Cariler', $excelRow, $name, 'skipped', "Aynı dosya içinde mükerrer cari ünvanı (ilk satır: #{$seenNameTypes[$nameTypeKey]}) olduğu için atlandı.");
+                continue;
+            }
+            $seenNameTypes[$nameTypeKey] = $excelRow;
 
             // Cari Kodu boşsa veya aynı dosya içinde mükerrerse otomatik kod üret
             $code = $rawCode;
@@ -86,11 +114,27 @@ class ImportLegacyData extends Command
                     ? "Cari kodu boştu, otomatik kod atandı ({$code})."
                     : "Mükerrer cari kodu ({$rawCode}) tespit edildi, yeni kod atandı ({$code}).";
             }
+
+            // Mevcut kaydı kontrol et (önceki aktarımda çift boşluklu/aynı kodlu kayıt varsa güncelle)
+            $existing = DB::table('accounts')
+                ->where(function ($q) use ($name, $rawName, $type, $code) {
+                    $q->where(fn ($w) => $w->where('name', $name)->where('type', $type))
+                        ->orWhere(fn ($w) => $w->where('name', trim($rawName))->where('type', $type))
+                        ->orWhere('code', $code);
+                })
+                ->first();
+
+            if (!$existing && DB::table('accounts')->where('code', $code)->exists()) {
+                $prefix = $type === 'supplier' ? '320.99.' : '120.99.';
+                $code = $prefix . str_pad((string) $excelRow, 4, '0', STR_PAD_LEFT) . 'A';
+            }
             $usedCodes[] = $code;
 
-            // VKN / TCKN temizleme (Bilimsel gösterim veya .0 kalıntılarını temizle)
+            // VKN / TCKN temizleme
             $taxNumber = preg_replace('/\D/', '', (string) ($row[3] ?? ''));
-            if ($taxNumber === '') $taxNumber = null;
+            if ($taxNumber === '') {
+                $taxNumber = null;
+            }
 
             // E-posta doğrulama
             $email = trim((string) ($row[6] ?? ''));
@@ -117,8 +161,8 @@ class ImportLegacyData extends Command
                 }
             }
 
-            // Açılış Bakiyesi ve B/A yönü (Muhasebe notu: B = bize borçlu (+), A = alacaklı (-))
-            $balance = $this->parseTurkishNumber((string) ($row[10] ?? '0'));
+            // Açılış Bakiyesi ve B/A yönü (B = bize borçlu (+), A = alacaklı (-))
+            $balance = round($this->parseTurkishNumber((string) ($row[10] ?? '0')), 2);
             $ba = mb_strtolower(trim((string) ($row[11] ?? '')));
             if ($balance > 0 && str_starts_with($ba, 'a')) {
                 $balance = -$balance;
@@ -128,9 +172,15 @@ class ImportLegacyData extends Command
 
             // Döviz standartlaştırma
             $rawCurr = mb_strtoupper(trim((string) ($row[12] ?? '')));
-            $currency = in_array($rawCurr, ['€', 'EUR', 'EURO']) ? 'EUR' : 'TRY';
+            $currency = in_array($rawCurr, ['€', 'EUR', 'EURO'], true) ? 'EUR' : 'TRY';
             if ($rawCurr === '') {
                 $reasons[] = 'Döviz birimi boştu, TRY olarak atandı.';
+            }
+
+            // Son İşlem Tarihi ayrıştırma (Sütun 13)
+            $lastTxDate = $this->parseExcelDate($row[13] ?? null);
+            if ($lastTxDate === null && trim((string) ($row[13] ?? '')) !== '') {
+                $reasons[] = "Son işlem tarihi ('{$row[13]}') ayrıştırılamadı, 2025-12-31 kabul edildi.";
             }
 
             // Not kontrolü (Konkordato / Kapalı hesap blokajı)
@@ -139,30 +189,43 @@ class ImportLegacyData extends Command
             if ($note !== '' && preg_match('/(konkordato|kapandı|kapalı|mal verme|kullanma)/iu', $note)) {
                 $isBlocked = true;
                 $reasons[] = "Kritik not nedeniyle cari hesap satışa bloke edildi: '{$note}'";
+            } elseif ($note !== '' && preg_match('/mükerrer/iu', $note)) {
+                $reasons[] = "Eski sistem notu uyarısı: '{$note}'";
             }
 
-            // IDEMPOTENT KAYIT: Ünvan + Tip eşleşmesine göre günceller veya ekler (2. çalışmada çoğalmaz!)
-            DB::table('accounts')->updateOrInsert(
-                ['name' => $name, 'type' => $type],
-                [
-                    'code' => $code,
-                    'tax_number' => $taxNumber,
-                    'tax_office' => trim((string) ($row[4] ?? '')) ?: null,
-                    'phone' => trim((string) ($row[5] ?? '')) ?: null,
-                    'email' => $email ?: null,
-                    'city' => mb_convert_case(trim((string) ($row[7] ?? '')), MB_CASE_TITLE, 'UTF-8') ?: null,
-                    'district' => trim((string) ($row[8] ?? '')) ?: null,
-                    'risk_limit' => $riskLimit,
-                    'is_unlimited_risk' => $isUnlimited,
-                    'currency' => $currency,
-                    'opening_balance' => $balance,
-                    'salesperson_name' => trim((string) ($row[14] ?? '')) ?: null,
-                    'is_blocked' => $isBlocked,
-                    'notes' => $note ?: null,
-                    'updated_at' => now(),
-                    'created_at' => now(),
-                ]
-            );
+            $payload = [
+                'code' => $existing ? $existing->code : $code,
+                'tax_number' => $taxNumber,
+                'tax_office' => trim((string) ($row[4] ?? '')) ?: null,
+                'phone' => trim((string) ($row[5] ?? '')) ?: null,
+                'email' => $email ?: null,
+                'city' => mb_convert_case(trim((string) ($row[7] ?? '')), MB_CASE_TITLE, 'UTF-8') ?: null,
+                'district' => trim((string) ($row[8] ?? '')) ?: null,
+                'risk_limit' => $riskLimit,
+                'is_unlimited_risk' => $isUnlimited,
+                'currency' => $currency,
+                'opening_balance' => $balance,
+                'salesperson_name' => trim((string) ($row[14] ?? '')) ?: null,
+                'is_blocked' => $isBlocked,
+                'notes' => $note ?: null,
+                'last_transaction_date' => $lastTxDate,
+                'updated_at' => now(),
+            ];
+
+            if ($existing) {
+                $payload['name'] = $name;
+                $payload['type'] = $type;
+                DB::table('accounts')->where('id', $existing->id)->update($payload);
+                $accountId = $existing->id;
+            } else {
+                $payload['name'] = $name;
+                $payload['type'] = $type;
+                $payload['created_at'] = now();
+                $accountId = DB::table('accounts')->insertGetId($payload);
+            }
+
+            // IDEMPOTENT AÇILIŞ BAKİYESİ CARİ HAREKETİ: 2. çalıştırmada çoğalmaz!
+            $this->syncOpeningTransaction($accountId, $balance, $currency, $lastTxDate ?? '2025-12-31');
 
             $status = count($reasons) > 0 ? 'corrected' : 'imported';
             $this->logImport($batchId, 'Cariler', $excelRow, $name, $status, implode(' | ', $reasons) ?: 'Sorunsuz aktarıldı.');
@@ -172,18 +235,29 @@ class ImportLegacyData extends Command
     private function importProducts(array $rows, string $batchId, int $merkezId, int $osbId): void
     {
         $usedCodes = [];
+        $seenNames = [];
 
         foreach ($rows as $index => $row) {
-            if ($index === 0) continue;
+            if ($index === 0) {
+                continue;
+            }
             $excelRow = $index + 1;
 
             $rawCode = trim((string) ($row[0] ?? ''));
-            $name = trim((string) ($row[1] ?? ''));
+            $rawName = (string) ($row[1] ?? '');
+            $name = preg_replace('/\s+/', ' ', trim($rawName));
 
             if ($name === '') {
                 $this->logImport($batchId, 'Ürünler', $excelRow, '(Boş)', 'skipped', 'Ürün adı boş olduğu için atlandı.');
                 continue;
             }
+
+            $nameKey = mb_strtolower($name);
+            if (isset($seenNames[$nameKey])) {
+                $this->logImport($batchId, 'Ürünler', $excelRow, $name, 'skipped', "Aynı dosya içinde mükerrer ürün adı (ilk satır: #{$seenNames[$nameKey]}) olduğu için atlandı.");
+                continue;
+            }
+            $seenNames[$nameKey] = $excelRow;
 
             $reasons = [];
 
@@ -195,38 +269,69 @@ class ImportLegacyData extends Command
                     ? "Stok kodu boştu, otomatik kod atandı ({$code})."
                     : "Mükerrer stok kodu ({$rawCode}) tespit edildi, yeni kod atandı ({$code}).";
             }
+
+            $existing = DB::table('products')
+                ->where('name', $name)
+                ->orWhere('name', trim($rawName))
+                ->orWhere('code', $code)
+                ->first();
+
+            if (!$existing && DB::table('products')->where('code', $code)->exists()) {
+                $code = 'URN-' . str_pad((string) $excelRow, 4, '0', STR_PAD_LEFT) . 'A';
+            }
             $usedCodes[] = $code;
 
-            // Birim ve Birim Çevrim ayrıştırma (Örn: "1 torba = 50 kg" -> sub_unit: kg, conversion_rate: 50)
-            $unit = mb_convert_case(trim((string) ($row[3] ?? 'Adet')), MB_CASE_TITLE, 'UTF-8');
+            // Birim standartlaştırma ve doğru yönlü birim dönüşümü
+            $rawUnit = trim((string) ($row[3] ?? ''));
+            $unit = $this->unitService->normalizeUnit($rawUnit);
+            if ($rawUnit !== '' && $rawUnit !== $unit && mb_strtolower($rawUnit) !== mb_strtolower($unit)) {
+                $reasons[] = "Standart dışı birim ('{$rawUnit}') '{$unit}' olarak standartlaştırıldı.";
+            }
+
             $rawConv = trim((string) ($row[4] ?? ''));
-            $subUnit = null;
-            $convRate = 1;
-
-            if ($rawConv !== '' && preg_match('/=\s*([0-9.,]+)\s*([a-zA-ZçğıöşüÇĞİÖŞÜ²0-9]+)/u', $rawConv, $matches)) {
-                $convRate = $this->parseTurkishNumber($matches[1]);
-                $subUnit = $matches[2];
-            } elseif ($rawConv !== '') {
-                $reasons[] = "Birim çevrim ifadesi ('{$rawConv}') standart formatta değildi, çarpan 1 kabul edildi.";
+            $conv = $this->unitService->parseConversion($unit, $rawConv, $name);
+            if ($conv['warning'] !== null) {
+                $reasons[] = $conv['warning'];
             }
 
-            // Alış ve Satış Fiyatı
-            $purchasePrice = $this->parseTurkishNumber((string) ($row[5] ?? '0'));
-            $salePrice = $this->parseTurkishNumber((string) ($row[6] ?? '0'));
-            if ($purchasePrice == 0 && trim((string) ($row[5] ?? '')) === '') {
-                $reasons[] = 'Alış fiyatı boştu, 0.00 olarak kaydedildi.';
-            }
-
-            // KDV Oranı temizleme (%20, 0,20, 20 ve eski %18 -> 20)
+            // KDV Oranı temizleme (%20, 0,20, 20, eski %18 -> 20, eski %8 -> 10)
             $rawVat = str_replace(['%', ','], ['', '.'], trim((string) ($row[7] ?? '20')));
             $vatFloat = (float) $rawVat;
             if ($vatFloat > 0 && $vatFloat < 1) {
-                $vatFloat *= 100; // 0.20 -> 20
+                $vatFloat *= 100;
             }
             $vatRate = (int) round($vatFloat);
             if ($vatRate === 18) {
                 $vatRate = 20;
                 $reasons[] = 'Eski KDV oranı (%18) güncel mevzuata göre %20 olarak düzeltildi.';
+            } elseif ($vatRate === 8) {
+                $vatRate = 10;
+                $reasons[] = 'Eski KDV oranı (%8) güncel mevzuata göre %10 olarak düzeltildi.';
+            }
+            if (!in_array($vatRate, [1, 10, 20], true)) {
+                $reasons[] = "Geçersiz KDV oranı (%{$vatRate}) varsayılan %20 olarak düzeltildi.";
+                $vatRate = 20;
+            }
+
+            // Alış ve Satış Fiyatı (KDV dahil ibaresi varsa KDV hariç fiyata indir!)
+            $rawPurchase = trim((string) ($row[5] ?? ''));
+            $rawSale = trim((string) ($row[6] ?? ''));
+            $purchasePrice = round($this->parseTurkishNumber($rawPurchase), 2);
+            $salePrice = round($this->parseTurkishNumber($rawSale), 2);
+
+            if ($purchasePrice <= 0 && $rawPurchase === '') {
+                $reasons[] = 'Alış fiyatı boştu, 0.00 olarak kaydedildi.';
+            }
+            if (preg_match('/kdv\s*dahil/iu', $rawPurchase) && $purchasePrice > 0) {
+                $purchasePrice = round($purchasePrice / (1 + ($vatRate / 100)), 2);
+                $reasons[] = "KDV dahil yazılan alış fiyatı ('{$rawPurchase}') KDV hariç ({$purchasePrice} ₺) olarak düzeltildi.";
+            }
+            if (preg_match('/kdv\s*dahil/iu', $rawSale) && $salePrice > 0) {
+                $salePrice = round($salePrice / (1 + ($vatRate / 100)), 2);
+                $reasons[] = "KDV dahil yazılan satış fiyatı ('{$rawSale}') KDV hariç ({$salePrice} ₺) olarak düzeltildi.";
+            }
+            if ($purchasePrice > 0 && $salePrice > 0 && $salePrice < $purchasePrice) {
+                $reasons[] = "Fiyat uyarısı: Satış fiyatı ({$salePrice} ₺) alış fiyatının ({$purchasePrice} ₺) altında!";
             }
 
             // Barkod bilimsel gösterim kontrolü (8,60E+12)
@@ -236,39 +341,76 @@ class ImportLegacyData extends Command
                 $barcode = null;
             }
 
-            // IDEMPOTENT ÜRÜN KAYDI: Ürün Adı + Barkod (veya sadece Ürün Adı) üzerinden günceller
-            DB::table('products')->updateOrInsert(
-                ['name' => $name],
-                [
-                    'code' => $code,
-                    'category' => mb_convert_case(trim((string) ($row[2] ?? 'Genel')), MB_CASE_TITLE, 'UTF-8'),
-                    'unit' => $unit,
-                    'sub_unit' => $subUnit,
-                    'conversion_rate' => $convRate > 0 ? $convRate : 1,
-                    'purchase_price' => $purchasePrice,
-                    'sale_price' => $salePrice,
-                    'vat_rate' => $vatRate ?: 20,
-                    'critical_stock' => $this->parseTurkishNumber((string) ($row[10] ?? '0')),
-                    'barcode' => $barcode ?: null,
-                    'supplier_name' => trim((string) ($row[12] ?? '')) ?: null,
-                    'updated_at' => now(),
-                    'created_at' => now(),
-                ]
-            );
+            $payload = [
+                'code' => $existing ? $existing->code : $code,
+                'category' => mb_convert_case(trim((string) ($row[2] ?? 'Genel')), MB_CASE_TITLE, 'UTF-8') ?: 'Genel',
+                'unit' => $unit,
+                'sub_unit' => $conv['sub_unit'],
+                'conversion_rate' => $conv['conversion_rate'] > 0 ? $conv['conversion_rate'] : 1,
+                'conversion_direction' => $conv['conversion_direction'],
+                'purchase_price' => $purchasePrice,
+                'sale_price' => $salePrice,
+                'vat_rate' => $vatRate,
+                'critical_stock' => max(0, $this->parseTurkishNumber((string) ($row[10] ?? '0'))),
+                'barcode' => $barcode ?: null,
+                'supplier_name' => trim((string) ($row[12] ?? '')) ?: null,
+                'updated_at' => now(),
+            ];
 
-            $productId = DB::table('products')->where('name', $name)->value('id');
+            if ($existing) {
+                $payload['name'] = $name;
+                DB::table('products')->where('id', $existing->id)->update($payload);
+                $productId = $existing->id;
+            } else {
+                $payload['name'] = $name;
+                $payload['created_at'] = now();
+                $productId = DB::table('products')->insertGetId($payload);
+            }
 
-            // Depo Stokları ("yok", "bitti", "sayılacak" -> 0)
+            // Depo Stokları ("yok", "bitti", "sayılacak", negatif -> 0)
             $merkezQty = $this->parseStockQuantity((string) ($row[8] ?? '0'), 'Merkez Depo', $reasons);
             $osbQty = $this->parseStockQuantity((string) ($row[9] ?? '0'), 'OSB Depo', $reasons);
 
-            // IDEMPOTENT STOK AÇILIŞ HAREKETİ: 2. çalıştırmada açılış stoğunu üst üste eklemez!
             $this->syncOpeningStock($productId, $merkezId, $merkezQty);
             $this->syncOpeningStock($productId, $osbId, $osbQty);
 
             $status = count($reasons) > 0 ? 'corrected' : 'imported';
             $this->logImport($batchId, 'Ürünler', $excelRow, $name, $status, implode(' | ', $reasons) ?: 'Sorunsuz aktarıldı.');
         }
+    }
+
+    private function syncOpeningTransaction(int $accountId, float $balance, string $currency, string $txDate): void
+    {
+        if (abs($balance) < 0.005) {
+            DB::table('account_transactions')
+                ->where('account_id', $accountId)
+                ->where('type', 'opening')
+                ->where('document_no', 'DEVIR-2025')
+                ->delete();
+            return;
+        }
+
+        $debit = $balance > 0 ? $balance : 0.0;
+        $credit = $balance < 0 ? abs($balance) : 0.0;
+
+        DB::table('account_transactions')->updateOrInsert(
+            [
+                'account_id' => $accountId,
+                'type' => 'opening',
+                'document_no' => 'DEVIR-2025',
+            ],
+            [
+                'debit' => $debit,
+                'credit' => $credit,
+                'currency' => $currency,
+                'exchange_rate' => $currency === 'EUR' ? 38.5000 : 1.0000,
+                'transaction_date' => $txDate,
+                'due_date' => $txDate,
+                'description' => '31.12.2025 Eski Sistem Devir Bakiyesi',
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
     }
 
     private function syncOpeningStock(int $productId, int $warehouseId, float $qty): void
@@ -299,21 +441,62 @@ class ImportLegacyData extends Command
             }
             return 0.0;
         }
-        return $this->parseTurkishNumber($clean);
+
+        $val = $this->parseTurkishNumber($clean);
+        if ($val < 0) {
+            $reasons[] = "{$warehouseLabel} negatif stok değeri ('{$raw}') 0 olarak düzeltildi.";
+            return 0.0;
+        }
+
+        return round($val, 3);
+    }
+
+    private function parseExcelDate(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $str = trim((string) $raw);
+        if ($str === '') {
+            return null;
+        }
+
+        if (is_numeric($raw) && (float) $raw > 20000 && (float) $raw < 70000) {
+            try {
+                return Carbon::instance(Date::excelToDateTimeObject((float) $raw))->toDateString();
+            } catch (\Throwable) {
+            }
+        }
+
+        $formats = ['d.m.Y', 'd-m-Y', 'Y-m-d', 'd/m/Y', 'd/m/y', 'j/n/y', 'j.n.Y'];
+        foreach ($formats as $fmt) {
+            try {
+                $dt = Carbon::createFromFormat($fmt, $str);
+                if ($dt !== false) {
+                    return $dt->toDateString();
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        return null;
     }
 
     private function parseTurkishNumber(string $raw): float
     {
-        // ₺, TL, boşluk temizle
         $clean = preg_replace('/[^\d,.\-]/', '', $raw);
-        if ($clean === '' || $clean === '-') return 0.0;
+        if ($clean === '' || $clean === '-') {
+            return 0.0;
+        }
 
-        // Hem nokta hem virgül varsa (örn: 150.000,00 -> 150000.00)
         if (str_contains($clean, '.') && str_contains($clean, ',')) {
             $clean = str_replace('.', '', $clean);
             $clean = str_replace(',', '.', $clean);
         } elseif (str_contains($clean, ',')) {
             $clean = str_replace(',', '.', $clean);
+        } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $clean)) {
+            // "50.000" gibi binlik nokta ayracı (virgül yok)
+            $clean = str_replace('.', '', $clean);
         }
 
         return (float) $clean;
