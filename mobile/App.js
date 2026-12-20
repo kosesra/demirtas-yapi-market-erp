@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import {
@@ -44,6 +45,7 @@ export default function App() {
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
+  const [recentOrders, setRecentOrders] = useState([]);
   const [queue, setQueue] = useState([]);
   const [syncedAt, setSyncedAt] = useState(null);
 
@@ -76,6 +78,7 @@ export default function App() {
         setCustomers(parsed.customers || []);
         setProducts(parsed.products || []);
         setWarehouses(parsed.warehouses || []);
+        setRecentOrders(parsed.recent_orders || []);
         setSyncedAt(parsed.synced_at || null);
         if (parsed.warehouses?.length) setSelectedWarehouseId(parsed.warehouses[0].id);
       }
@@ -140,7 +143,18 @@ export default function App() {
       if (data.warehouses?.length && !selectedWarehouseId) {
         setSelectedWarehouseId(data.warehouses[0].id);
       }
-      await AsyncStorage.setItem(KEYS.CACHE, JSON.stringify(data));
+      let latestOrders = [];
+      try {
+        const oRes = await fetch(`${activeUrl.replace(/\/$/, '')}/api/orders`, {
+          headers: { Accept: 'application/json', Authorization: `Bearer ${activeToken}` },
+        });
+        if (oRes.ok) {
+          const oData = await oRes.json();
+          latestOrders = (oData.orders || []).slice(0, 10);
+          setRecentOrders(latestOrders);
+        }
+      } catch {}
+      await AsyncStorage.setItem(KEYS.CACHE, JSON.stringify({ ...data, recent_orders: latestOrders }));
     } catch {
       // Offline modda önbellekteki veriler kullanılmaya devam eder
     } finally {
@@ -484,7 +498,31 @@ export default function App() {
           )}
           {syncedAt && <Text style={styles.syncMeta}>Son katalog eşitleme: {syncedAt}</Text>}
         </View>
+
+        {/* 4. Bekleyen Çevrimdışı Kuyruk & Son Siparişler */}
+        {(queue.length > 0 || recentOrders.length > 0) && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>4. Sipariş Durumu &amp; Çevrimdışı Kuyruk</Text>
+            {queue.map((qItem) => (
+              <View key={qItem.client_uuid} style={[styles.listRow, { backgroundColor: '#fef3c7', borderRadius: 6, marginBottom: 4 }]}>
+                <Text style={styles.rowTitle}>🟠 Çevrimdışı Kuyrukta ({qItem.items.length} kalem)</Text>
+                <Text style={styles.rowSub}>UUID: {qItem.client_uuid.slice(0, 8)}... — İnternet gelince otomatik gönderilecek</Text>
+              </View>
+            ))}
+            {recentOrders.slice(0, 6).map((ord) => (
+              <View key={ord.id} style={styles.listRow}>
+                <Text style={styles.rowTitle}>
+                  {ord.order_no} — {ord.account_name}
+                </Text>
+                <Text style={styles.rowSub}>
+                  ₺{formatMoney(ord.grand_total)} • {ord.warehouse_name} • Durum: {ord.status}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
+      <StatusBar style="light" />
     </SafeAreaView>
   );
 }

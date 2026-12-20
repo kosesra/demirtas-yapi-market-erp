@@ -6,6 +6,7 @@
 - **Canlı Tanıtım & Demo Sitesi:** https://demirtas-yapi-market-erp-production.up.railway.app/tanitim
 - **Tek Sayfalık A4 PDF Ürün Broşürü:** https://demirtas-yapi-market-erp-production.up.railway.app/brosur
 - **8 Sayfalık LinkedIn PDF Carousel:** https://demirtas-yapi-market-erp-production.up.railway.app/carousel (`/carousel/pdf`)
+- **Android Saha Satış APK (Expo / React Native):** `releases/vetra-erp-saha.apk` ([GitHub Doğrudan İndir](https://github.com/kosesra/demirtas-yapi-market-erp/raw/main/releases/vetra-erp-saha.apk))
 - **Pilot Referans İşletme:** Demirtaş Yapı Market (Sivas Merkez & OSB Şantiye Depoları)
 
 ---
@@ -33,7 +34,7 @@
 - [x] **05 — GİB UBL-TR 1.2 e-Fatura XML:** Kalıcı ETTN UUID, KDV oranlarına göre `<cac:TaxSubtotal>` kırılımı, satır iskontoları ve UN/ECE birim kodlarıyla geçerli XML çıktısı.
 - [x] **06 — Eski Excel Verilerinin Aktarılması (Kritik):** `demirtas_eski_kayitlar.xlsx` için idempotent aktarım (`app:import-legacy-data`), standart dışı birim/KDV/KDV-dahil fiyat/barkod/risk limiti temizliği, konkordato & kapalı hesap otomatik blokajı ve satır bazlı denetim raporu (`/import-report`, `VERI_AKTARIM_RAPORU.md`).
 - [x] **07 — Patron Karar Destek Paneli:** Günlük/aylık satış ve tahsilat, vadesi geçmiş alacaklar özeti, faturalanmış net iskontolu ürün bazlı kârlılık ve yalnızca gerçekten açık faturalar + portföy çeklerinden hesaplanan 30 günlük nakit akışı tahmini.
-- [x] **08 — Saha Satış Mobil Uygulaması (Expo / React Native):** `/mobile` klasöründe offline-first Expo uygulaması (müşteri bakiye & risk göstergesi, birim seçicili sipariş girişi, AsyncStorage + NetInfo çevrimdışı kuyruk, `client_uuid` ile mükerrer sipariş engeli, EAS APK derleme yapılandırması).
+- [x] **08 — Saha Satış Mobil Uygulaması (Expo / React Native):** `/mobile` klasöründe offline-first Expo uygulaması (müşteri bakiye & risk göstergesi, birim seçicili sipariş girişi, AsyncStorage + NetInfo çevrimdışı kuyruk, `client_uuid` ile mükerrer sipariş engeli) ve doğrudan kurulabilir imzalı standalone Android APK (`releases/vetra-erp-saha.apk`, paket: `com.demirtas.vetraerp`, v2 imzalı, gömülü JS bundle, tüm Android mimarileri).
 - [x] **09 — Salt-Okunur Yapay Zekâ Asistanı:** Doğal dil Türkçe sorgulama (Gemini LLM + yerel canlı veritabanı analiz motoru) ve yazma/silme engelleyici güvenlik kalkanı.
 - [x] **10 — Otomatik Testler, Yayın ve Dokümantasyon:** Birim + entegrasyon test paketi (`php artisan test`), Railway üretim yayını ve güncel kurulum rehberi.
 
@@ -78,11 +79,18 @@
 
 ### Mobil Uygulama (Expo / React Native — `/mobile`)
 
+Hazır ve imzalı standalone Android APK dosyası doğrudan `releases/vetra-erp-saha.apk` konumundadır (varsayılan olarak canlı Railway API'sine bağlıdır, internet yokken önbellek ve kuyrukla çevrimdışı çalışır).
+
+Kaynak koddan yeniden derlemek için:
+
 ```bash
 cd mobile
 npm install
 npx expo start
-# Android APK oluşturmak için:
+# Standalone Android Release APK oluşturmak için (JDK 21 + Android SDK):
+npx expo prebuild --platform android --clean --no-install
+cd android && ./gradlew assembleRelease
+# veya EAS bulut derlemesi ile:
 npm run build:apk
 ```
 
