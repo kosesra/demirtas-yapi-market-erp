@@ -340,15 +340,33 @@
             if (select) select.value = planName;
             if (typeof gtag === 'function') gtag('event', 'select_item', { item_name: planName });
         }
-        document.getElementById('demoRequestForm').addEventListener('submit', function(e) {
+        document.getElementById('demoRequestForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             if (!this.checkValidity()) { this.reportValidity(); return; }
-            const selectedPlan = document.getElementById('leadPlan').value;
+            const payload = {
+                name: document.getElementById('leadName').value.trim(),
+                company: document.getElementById('leadCompany').value.trim(),
+                phone: document.getElementById('leadPhone').value.trim(),
+                email: document.getElementById('leadEmail').value.trim(),
+                plan: document.getElementById('leadPlan').value,
+                scale: document.getElementById('leadScale').value
+            };
+            try {
+                await fetch('{{ route("demo.store") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify(payload)
+                });
+            } catch {}
             if (typeof gtag === 'function') {
-                gtag('event', 'generate_lead', { currency: 'TRY', value: 1390.00, plan_name: selectedPlan });
+                gtag('event', 'generate_lead', { currency: 'TRY', value: 1390.00, plan_name: payload.plan });
             }
             if (typeof fbq === 'function') {
-                fbq('track', 'Lead', { content_name: selectedPlan, value: 1390.00, currency: 'TRY' });
+                fbq('track', 'Lead', { content_name: payload.plan, value: 1390.00, currency: 'TRY' });
             }
             this.classList.add('d-none');
             document.getElementById('demoSuccessAlert').classList.remove('d-none');

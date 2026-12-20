@@ -79,7 +79,7 @@
         <div class="alert alert-secondary py-2 px-3 mb-3 d-flex justify-content-between align-items-center">
             <div style="font-size: 0.8rem;">
                 <strong><i class="bi bi-award-fill text-warning me-1"></i>Canlı Pilot Referans (Demirtaş Yapı Market — Sivas):</strong>
-                485 stok kartı, 128 cari hesap ve 2 depo bakiyesi sıfır mizan farkıyla aktarıldı; 5 riskli cari otomatik bloke edildi.
+                498 stok kartı, 312 cari hesap ve 2 depo bakiyesi sıfır mizan farkıyla aktarıldı; 5 riskli cari otomatik bloke edildi.
             </div>
         </div>
 

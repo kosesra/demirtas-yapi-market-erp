@@ -1,101 +1,105 @@
-$readmeContent = @'
-
 # Vetra ERP — Yapı Market ve İnşaat Malzemeleri Ticari İşletim Sistemi
 
-**Vetra ERP**; Sivas ve çevre illerdeki (Kayseri, Tokat, Yozgat, Erzincan) orta ve büyük ölçekli yapı marketler, nalburiyeler ve inşaat malzemeleri toptancıları için geliştirilmiş **offline-first saha satış, çoklu depo stok yönetimi, cari risk/konkordato blokajı, UBL-TR e-Fatura ve doğal dil destekli Patron AI** platformudur.
+**Vetra ERP**; Sivas ve çevre illerdeki (Kayseri, Tokat, Yozgat, Erzincan) orta ve büyük ölçekli yapı marketler, nalburiyeler ve inşaat malzemeleri toptancıları için geliştirilmiş **offline-first saha satış (Web + Expo React Native), çoklu depo & çift birim dönüşümü, cari risk/konkordato blokajı, GİB UBL-TR 1.2 e-Fatura ve salt-okunur Patron AI** platformudur.
 
 - **Canlı Sistem Girişi:** https://demirtas-yapi-market-erp-production.up.railway.app/login
 - **Canlı Tanıtım & Demo Sitesi:** https://demirtas-yapi-market-erp-production.up.railway.app/tanitim
 - **Tek Sayfalık A4 PDF Ürün Broşürü:** https://demirtas-yapi-market-erp-production.up.railway.app/brosur
+- **8 Sayfalık LinkedIn PDF Carousel:** https://demirtas-yapi-market-erp-production.up.railway.app/carousel (`/carousel/pdf`)
 - **Pilot Referans İşletme:** Demirtaş Yapı Market (Sivas Merkez & OSB Şantiye Depoları)
 
 ---
 
-## 1. Teknoloji Yığını ve Mimari Altyapı
+## 1. Teknoloji Yığını ve Mimari Kararlar
 
-| Katman                             | Kullanılan Teknolojiler ve Standartlar                                                                                                  |
-| :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| **Backend & Çekirdek Mimari**      | PHP 8.x, Laravel Framework, RESTful API mimarisi, Rol Tabanlı Erişim Kontrolü (RBAC: Patron, Muhasebe, Depo Sorumlusu, Saha Satışçısı)  |
-| **Veritabanı & Veri Göçü**         | MySQL, İlişkisel Şema Tasarımı, Otomatik Excel Temizleme ve Veri Göçü Motoru (`VERI_AKTARIM_RAPORU.md`)                                 |
-| **Frontend & Arayüz**              | Laravel Blade şablon motoru, Bootstrap 5.3, Bootstrap Icons, özel SVG kurumsal kimlik rotaları (`/vetra-logo.svg`, `/vetra-icon.svg`)   |
-| **Mobil & Offline-First Altyapı**  | Android saha satış mimarisi, yerel depolama ve bağlantı geri geldiğinde otomatik merkez senkronizasyon kuyruğu                          |
-| **e-Dönüşüm & Dış Entegrasyonlar** | GİB Uyumlu UBL-TR 1.2 e-Fatura XML üretimi, TCMB canlı döviz kuru entegrasyonu                                                          |
-| **Yapay Zeka (Patron AI)**         | Salt-okunur (Read-Only) veritabanı sorgulama güvenliğine sahip doğal dil finansal analiz asistanı                                       |
-| **Bulut Barındırma & DevOps**      | Railway Cloud PaaS, GitHub sürekli dağıtım (CI/CD)                                                                                      |
-| **Pazarlama & Analitik Altyapısı** | Google Analytics 4 (`G-VETRAERP2026` — `generate_lead`), Meta Pixel (`Lead` dönüşüm takibi), Schema.org JSON-LD (`SoftwareApplication`) |
-
----
-
-## 2. Tamamlanan Çalışmalar (Yazılım & Pazarlama)
-
-### A. Yazılım ve Teknik Geliştirme (Bölüm A)
-
-- [x] **Rol Tabanlı Kullanıcı Yönetimi ve Kurumsal Giriş:** Patron, Muhasebe, Depo ve Saha Satışçısı rolleri için yetkilendirme ve özel logolu giriş ekranı (`/login`).
-- [x] **Çoklu Depo ve Çift Birim Dönüşüm Motoru:** Merkez mağaza ve şantiye depoları arası stok transferi; yapı market sektörüne özgü _Torba ↔ Kg_, _Ton ↔ Kg_ ve _Kova ↔ Lt_ otomatik birim dönüşümleri.
-- [x] **Konkordato ve Cari Risk Limiti Kalkanı:** Risk limitini aşan veya notunda konkordato / kapalı hesap uyarısı bulunan carilere yeni sipariş ve sevkiyat çıkışını sistem seviyesinde otomatik engelleyen kontrol mekanizması.
-- [x] **Offline-First Saha Satış Akışı:** Şantiye ve bodrum depolarda internet kesilse bile plasiyerin sipariş oluşturabilmesi ve bağlantı sağlandığında merkeze otomatik senkronizasyonu.
-- [x] **Sipariş → İrsaliye → UBL-TR 1.2 e-Fatura Zinciri:** Tek akışta belge dönüşümü ve GİB standartlarında XML fatura çıktısı üretimi.
-- [x] **Vade Yaşlandırma ve TCMB Döviz Takibi:** Açık alacakların 0-30, 31-60, 61-90 ve 90+ gün dilimlerinde analizi ve canlı TCMB kur takibi.
-- [x] **Salt-Okunur Patron AI Asistanı:** Veritabanına yazma/silme yetkisi olmadan Türkçe doğal dil sorularıyla cari risk ve finansal özet raporlama.
-- [x] **Akıllı Excel Veri Göçü ve Raporlama:** Eski sistemden gelen bozuk barkodların, eski KDV oranlarının ve mükerrer kayıtların temizlenerek aktarılması (`VERI_AKTARIM_RAPORU.md`).
-
-### B. Pazarlama ve Lansman Planı (Bölüm B)
-
-- [x] **01 — Rakip Analizi ve Konumlandırma:** Türkiye pazarındaki 3 gerçek rakibin (Paraşüt, Logo İşbaşı, Bizim Hesap) fiyat, güçlü ve zayıf yön analizi ile tek cümlelik değer konumlandırması.
-- [x] **02 — Tanıtım Sitesi, SEO ve Dönüşüm Ölçümü:** Anahtar kelime araştırmasına dayalı SEO meta etiketleri, JSON-LD yapılandırılmış veri, 3 katmanlı fiyat tablosu (790 ₺ / 1.390 ₺ / 2.490 ₺), senkronize demo talep formu, **GA4 (`generate_lead`)** ve **Meta Pixel (`Lead`)** kurulumu (`/tanitim`).
-- [x] **03 — Google Ads Arama Kampanyası:** 3 reklam grubu, anahtar/negatif kelime listeleri, 3 farklı reklam metni, aylık **15.000 TL (500 TL/gün)** bütçe dağılımı ve Google Ads paneli kampanya tahmin doğrulaması.
-- [x] **04 — Meta ve LinkedIn Kampanyası (Kısmi):** Sivas ve çevre iller odaklı kanal bazlı hedef kitle tanımları ve 4 farklı kreatif (görsel/video) reklam kurgusu.
-- [x] **05 — İçerik Üretimi (Kısmi):** 30 günlük yayın takvimi (gün, kanal, konu, metin) ve 5 adet sosyal medya tasarım metni/kurgusu (örnek görsel tasarım dahil).
-- [x] **06 — Satış Materyalleri:** Yazdırılabilir tek sayfalık A4 PDF ürün broşürü (`/brosur`) ve potansiyel müşterilere yönelik B2B demo davet e-postası.
-- [x] **07 — Hedefler ve Ölçüm Planı:** İlk 3 ay için aylık demo sayısı hedefleri (45 → 65 → 80), demodan satışa dönüşüm oranı (%15,8 ortalama), müşteri başına edinme maliyeti (CAC: 2.400 TL) ve geri ödeme süresi hesaplamaları.
+| Katman | Kullanılan Teknolojiler ve Standartlar |
+| :--- | :--- |
+| **Backend & Çekirdek Mimari** | PHP 8.3+, Laravel 13, Servis Katmanı (`OrderCalculationService`, `UnitConversionService`, `AgingReportService`, `TcmbCurrencyService`, `AuditLogService`), RBAC (`patron`, `muhasebe`, `depo`, `satisci`) |
+| **Veritabanı & Veri Göçü** | MySQL 8.x (Testlerde SQLite in-memory), PhpSpreadsheet tabanlı idempotent Excel göç motoru (`app:import-legacy-data`) |
+| **Frontend & Arayüz** | Laravel Blade, Bootstrap 5.3, canlı birim dönüşüm ve risk önizlemeli formlar, kurumsal SVG rotaları (`/vetra-logo.svg`, `/vetra-icon.svg`) |
+| **Mobil & Offline-First Altyapı** | **Expo / React Native** saha satış uygulaması (`/mobile`) + Laravel Bearer Token REST API (`/api/auth/login`, `/api/bootstrap`, `/api/orders`) + `client_uuid` idempotency korumalı çevrimdışı kuyruk |
+| **e-Dönüşüm & Dış Entegrasyonlar** | GİB UBL-TR 1.2 XML (çoklu KDV `<cac:TaxSubtotal>`, satır iskontosu `<cac:AllowanceCharge>`, UN/ECE birim kodları `BG`/`KGM`/`TNE`/`MTK`/`C62`), TCMB canlı EUR kur servisi (`today.xml`) |
+| **Yapay Zekâ (Patron AI)** | Salt-okunur (Read-Only) Google Gemini API entegrasyonu (`GEMINI_API_KEY`) + yazma/silme güvenlik kalkanı + API anahtarı olmadan çalışan canlı veritabanı analiz motoru |
+| **Test & Kalite** | PHPUnit birim ve uçtan uca entegrasyon testleri (KDV/iskonto kuruş mutabakatı, FIFO yaşlandırma, birim dönüşümü, RBAC, UBL-TR XML, offline idempotency, Excel aktarım idempotency, SQLi & AI güvenlik) |
 
 ---
 
-## 3. Eksik Kalan / Tamamlanmayan Kısımlar
+## 2. Tamamlanan Yazılım Modülleri (Bölüm A — 01–10)
 
-Proje teslim kapsamı doğrultusunda aşağıdaki 3 alt başlık henüz üretilmemiş olup sonraki iterasyon kapsamına bırakılmıştır:
+- [x] **01 — Altyapı, Kullanıcılar, RBAC ve Audit Log:** 4 rol (`patron`, `muhasebe`, `depo`, `satisci`), sunucu tarafı middleware engelleme, rol bazlı navigasyon, kapsamlı işlem kaydı (`/audit-logs`), CSRF/XSS/SQLi korumaları.
+- [x] **02 — Cari Hesaplar, PDF Ekstre, Yaşlandırma & EUR Kur Farkı:** Müşteri/tedarikçi kartı oluşturma ve düzenleme, PDF ekstre (`/accounts/{id}/pdf`), FIFO vade yaşlandırma (`Vadesi Gelmemiş`, `0–30`, `31–60`, `61–90`, `90+`), risk limiti aşımında Patron onay/red akışı, TCMB canlı EUR kuru ve otomatik kur farkı hesabı.
+- [x] **03 — Stok, Çoklu Depo ve Çift Birim Dönüşümü:** Merkez ve OSB depoları, depolar arası birim dönüşümlü transfer, mal alım/sayım düzeltmesi, ürün bazlı stok hareket geçmişi (`/products/{id}/movements`), geriye dönük tarihsel stok sorgulama, kritik stok uyarıları ve her ekranda açık birim gösterimi (`Torba ↔ Kg`, `Ton ↔ Kg`, `Rulo ↔ Kg`, `Kutu ↔ m²`).
+- [x] **04 — Sipariş → İrsaliye → Fatura → Tahsilat (Kritik):** Kısmi sevkiyat (birim seçerek), satır + genel iskonto ve çoklu KDV (`%1`, `%10`, `%20`) kuruş mutabakatı, irsaliyede stok düşümü, faturada cari borçlandırma, Nakit/Havale/KK/Çek tahsilatı ve çek vade takibi.
+- [x] **05 — GİB UBL-TR 1.2 e-Fatura XML:** Kalıcı ETTN UUID, KDV oranlarına göre `<cac:TaxSubtotal>` kırılımı, satır iskontoları ve UN/ECE birim kodlarıyla geçerli XML çıktısı.
+- [x] **06 — Eski Excel Verilerinin Aktarılması (Kritik):** `demirtas_eski_kayitlar.xlsx` için idempotent aktarım (`app:import-legacy-data`), standart dışı birim/KDV/KDV-dahil fiyat/barkod/risk limiti temizliği, konkordato & kapalı hesap otomatik blokajı ve satır bazlı denetim raporu (`/import-report`, `VERI_AKTARIM_RAPORU.md`).
+- [x] **07 — Patron Karar Destek Paneli:** Günlük/aylık satış ve tahsilat, vadesi geçmiş alacaklar özeti, faturalanmış net iskontolu ürün bazlı kârlılık ve yalnızca gerçekten açık faturalar + portföy çeklerinden hesaplanan 30 günlük nakit akışı tahmini.
+- [x] **08 — Saha Satış Mobil Uygulaması (Expo / React Native):** `/mobile` klasöründe offline-first Expo uygulaması (müşteri bakiye & risk göstergesi, birim seçicili sipariş girişi, AsyncStorage + NetInfo çevrimdışı kuyruk, `client_uuid` ile mükerrer sipariş engeli, EAS APK derleme yapılandırması).
+- [x] **09 — Salt-Okunur Yapay Zekâ Asistanı:** Doğal dil Türkçe sorgulama (Gemini LLM + yerel canlı veritabanı analiz motoru) ve yazma/silme engelleyici güvenlik kalkanı.
+- [x] **10 — Otomatik Testler, Yayın ve Dokümantasyon:** Birim + entegrasyon test paketi (`php artisan test`), Railway üretim yayını ve güncel kurulum rehberi.
 
-1. **Adım 04 (Meta & LinkedIn Kampanyası) — Bütçe Dağılımı ve Ölçüm Planı:** Meta (Soğuk/Retargeting) ve LinkedIn kanalları için ayrı bütçe kırılımı ile haftalık KPI/optimizasyon planı dokümante edilmemiştir.
-2. **Adım 05 (İçerik Üretimi) — LinkedIn Carousel Sunumu:** Çok sayfalı kaydırmalı (PDF) LinkedIn Carousel görsel tasarımı hazırlanmamıştır.
-3. **Adım 05 (İçerik Üretimi) — 30–60 Saniyelik Ürün Demo Videosu:** Canlı sistem ekranlarından kaydedilmiş sesli/altyazılı tanıtım videosu henüz çekilmemiştir.
+### Pazarlama Çıktıları (Bölüm B — Tamamlanan Ekler)
 
----
-
-## 4. Yerel Ortamda Kurulum Adımları
-
-Projeyi yerel bilgisayarınızda (Localhost) çalıştırmak için sisteminizde **PHP 8.1+**, **Composer** ve **MySQL** kurulu olmalıdır:
-
-1. **Depoyu Klonlayın ve Klasöre Girin:**
-   `git clone <repo-url>`
-   `cd demirtas-yapi-market`
-
-2. **PHP Bağımlılıklarını Yükleyin:**
-   `composer install`
-
-3. **Ortam Değişkenlerini (`.env`) Ayarlayın:**
-   `cp .env.example .env`
-   `php artisan key:generate`
-   _(Ardından `.env` dosyası içindeki `DB_DATABASE`, `DB_USERNAME` ve `DB_PASSWORD` alanlarını yerel MySQL veritabanı bilgilerinize göre düzenleyin.)_
-
-4. **Veritabanı Tablolarını ve Demirtaş Yapı Market Pilot Verilerini Yükleyin:**
-   `php artisan migrate --seed`
-
-5. **Geliştirme Sunucusunu Başlatın:**
-   `php artisan serve`
-   _(Tarayıcınızdan `[http://127.0.0.1:8000/login](http://127.0.0.1:8000/login)` veya `[http://127.0.0.1:8000/tanitim](http://127.0.0.1:8000/tanitim)` adreslerine erişebilirsiniz.)_
+- [x] **02 — Tanıtım Sitesi & Demo Kaydı:** `/tanitim` (SEO, JSON-LD, GA4 `generate_lead`, Meta Pixel `Lead`, veritabanı kaydı `POST /demo-talep`).
+- [x] **04 — Meta & LinkedIn Bütçe ve Haftalık Ölçüm Planı:** `docs/pazarlama/04_meta_linkedin_butce_ve_olcum_plani.md`
+- [x] **05 — 8 Sayfalık LinkedIn PDF Carousel:** `/carousel`, `/carousel/pdf` ve hazır PDF dosyası `docs/pazarlama/Vetra_ERP_LinkedIn_Carousel.pdf`
+- [x] **05 — Ürün Demo Videosu (55 sn) & 5 Dk Sistem Demo Rehberi:** `docs/pazarlama/05_urun_demo_video_senaryosu.md` ve CapCut altyazı dosyası `docs/pazarlama/05_urun_demo_altyazi.srt`
+- [x] **06 — A4 PDF Ürün Broşürü:** `/brosur` (gerçek Demirtaş Yapı Market pilot metrikleriyle senkronize).
 
 ---
 
-## 5. Test Kullanıcıları ve Giriş Bilgileri
+## 3. Yerel Ortamda Kurulum Adımları
 
-Hem canlı sunucuda hem de yerel kurulumda rol bazlı test yapmak için `/login` ekranından aşağıdaki hazır hesaplar kullanılabilir (**Ortak Parola:** `12345678`):
+### Web / Backend (Laravel + PHP 8.3+ + MySQL)
 
-- **Patron Hesabı:** `patron@demirtas.test`
-- **Muhasebe Hesabı:** `muhasebe@demirtas.test`
+1. **Bağımlılıkları yükleyin:**
+   ```bash
+   composer install
+   ```
+2. **Ortam değişkenlerini ayarlayın:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   `.env` içinde yerel MySQL bilgilerinizi (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) ve opsiyonel olarak Gemini AI için `GEMINI_API_KEY` değerini tanımlayın.
+3. **Veritabanı tablolarını oluşturun ve Demirtaş Yapı Market Excel verilerini aktarın:**
+   ```bash
+   php artisan migrate --seed
+   ```
+   *(Excel aktarımı idempotenttir; `php artisan app:import-legacy-data` tekrar çalıştırılsa dahi kayıtlar çoğalmaz.)*
+4. **Otomatik testleri çalıştırın:**
+   ```bash
+   php artisan test
+   ```
+5. **Sunucuyu başlatın:**
+   ```bash
+   php artisan serve
+   ```
+   Tarayıcıdan `http://127.0.0.1:8000/login`, `http://127.0.0.1:8000/tanitim` ve `http://127.0.0.1:8000/brosur` adreslerine ulaşabilirsiniz.
+
+### Mobil Uygulama (Expo / React Native — `/mobile`)
+
+```bash
+cd mobile
+npm install
+npx expo start
+# Android APK oluşturmak için:
+npm run build:apk
+```
+
+---
+
+## 4. Test Kullanıcıları ve Giriş Bilgileri
+
+Tüm roller için ortak parola: **`12345678`**
+
+- **Patron:** `patron@demirtas.test`
+- **Muhasebe:** `muhasebe@demirtas.test`
 - **Depo Sorumlusu:** `depo@demirtas.test`
 - **Saha Satışçısı:** `satisci@demirtas.test`
 
-Yapay Zekâ Kullanım Beyanı
+---
 
-Google Gemini: Proje süresince PHP/Laravel backend mimarisi ve hata ayıklama, Blade arayüz şablonları, kurumsal SVG logo tasarımları, tanıtım sayfası SEO/JSON-LD ve Google Analytics 4 / Meta Pixel dönüşüm kodları, 7 adımlı pazarlama ve lansman stratejisi dokümantasyonu, sosyal medya reklam görseli üretimi ve README.md teknik dokümantasyonunun hazırlanmasında geliştirme ve içerik asistanı olarak kullanılmıştır.
-CapCut video oluşturmak için kullanılmıştır.
+## 5. Yapay Zekâ Kullanım Beyanı
+
+- **Google Gemini / Antigravity:** PHP/Laravel backend geliştirme, güvenlik denetimi (SQLi, XSS, RBAC, Audit Log), muhasebe/birim dönüşüm/yaşlandırma servislerinin tasarımı, GİB UBL-TR 1.2 XML uyumluluğu, Expo React Native saha satış uygulaması, PHPUnit test paketi, tanıtım sayfası SEO/analitik ve teknik dokümantasyon süreçlerinde geliştirme asistanı olarak kullanılmıştır.
+- **CapCut:** Ürün tanıtım videosunun kurgulanmasında kullanılmıştır.
