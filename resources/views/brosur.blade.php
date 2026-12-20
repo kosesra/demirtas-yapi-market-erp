@@ -22,9 +22,12 @@
     </style>
 </head>
 <body>
-    <div class="container text-center mt-3 no-print">
+    <div class="container text-center mt-3 no-print d-flex justify-content-center gap-2">
+        <a href="{{ route('brosur.pdf') }}" class="btn btn-dark fw-bold px-4 shadow-sm">
+            <i class="bi bi-download me-2"></i>Tek Sayfa A4 PDF İndir
+        </a>
         <button onclick="window.print()" class="btn btn-warning fw-bold px-4 shadow-sm">
-            <i class="bi bi-file-earmark-pdf-fill me-2"></i>Tek Sayfa PDF Olarak Kaydet (Ctrl + P)
+            <i class="bi bi-printer-fill me-2"></i>Yazdır (Ctrl + P)
         </button>
     </div>
 

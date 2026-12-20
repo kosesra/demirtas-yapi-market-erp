@@ -72,6 +72,15 @@ Route::middleware('auth')->group(function () {
 Route::view('/tanitim', 'landing')->name('landing');
 Route::post('/demo-talep', [DashboardController::class, 'storeDemoRequest'])->name('demo.store');
 Route::view('/brosur', 'brosur')->name('brosur');
+Route::get('/brosur/pdf', function () {
+    $pdfPath = base_path('docs/pazarlama/Vetra_ERP_Brosur_A4.pdf');
+    if (file_exists($pdfPath)) {
+        return response()->download($pdfPath, 'Vetra_ERP_Brosur_A4.pdf', [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+    abort(404);
+})->name('brosur.pdf');
 Route::view('/carousel', 'carousel')->name('carousel');
 Route::get('/carousel/pdf', function () {
     $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('carousel', ['isPdf' => true])

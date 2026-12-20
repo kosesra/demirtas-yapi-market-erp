@@ -403,6 +403,7 @@ class ErpWorkflowTest extends TestCase
     {
         $this->get('/tanitim')->assertStatus(200);
         $this->get('/brosur')->assertStatus(200);
+        $this->get('/brosur/pdf')->assertStatus(200)->assertHeader('content-type', 'application/pdf');
         $this->get('/carousel')->assertStatus(200);
 
         $this->postJson('/demo-talep', [

@@ -38,15 +38,19 @@
 - [x] **09 — Salt-Okunur Yapay Zekâ Asistanı:** Doğal dil Türkçe sorgulama (Gemini LLM + yerel canlı veritabanı analiz motoru) ve yazma/silme engelleyici güvenlik kalkanı.
 - [x] **10 — Otomatik Testler, Yayın ve Dokümantasyon:** Birim + entegrasyon test paketi (`php artisan test`), Railway üretim yayını ve güncel kurulum rehberi.
 
-### Pazarlama Çıktıları (Bölüm B — Tamamlanan Ekler)
+### Pazarlama Çıktıları (Bölüm B — 01–07 Tamamlandı)
 
+- [x] **01 — Rakip Analizi ve Konumlandırma:** `docs/pazarlama/01_rakip_analizi_ve_konumlandirma.md` (Paraşüt, Logo, Mikro, Akınsoft karşılaştırması + tek cümlelik konumlandırma).
 - [x] **02 — Tanıtım Sitesi & Demo Kaydı:** `/tanitim` (SEO, JSON-LD, GA4 `generate_lead`, Meta Pixel `Lead`, veritabanı kaydı `POST /demo-talep`).
+- [x] **03 — Google Ads Arama Kampanyası (15.000 TL/ay):** `docs/pazarlama/03_google_ads_arama_kampanyasi.md` (anahtar & negatif kelimeler, 4 RSA reklam metni, bütçe dağılımı, tahmini TBM ve demo hedefi).
 - [x] **04 — Meta & LinkedIn Bütçe ve Haftalık Ölçüm Planı:** `docs/pazarlama/04_meta_linkedin_butce_ve_olcum_plani.md`
+- [x] **05 — 30 Günlük İçerik Takvimi:** `docs/pazarlama/05_30_gunluk_icerik_takvimi.md`
 - [x] **05 — 5 Hazır Sosyal Medya Tasarımı (1080×1080):** `docs/pazarlama/sosyal-medya/` (`01_whatsapp_siparislerine_son.jpg` – `05_ucretsiz_excel_aktarimi_demo.jpg`)
 - [x] **05 — 8 Sayfalık LinkedIn PDF Carousel:** `/carousel`, `/carousel/pdf` ve hazır PDF dosyası `docs/pazarlama/Vetra_ERP_LinkedIn_Carousel.pdf`
 - [x] **05 — Gerçek Ekranlı Ürün Demo Videosu (46 sn, Gemini 3.8 TTS Doğal Türkçe Seslendirme & Altyazılı):** `docs/pazarlama/Vetra_ERP_Urun_Demo_55sn.mp4` + senaryo (`05_urun_demo_video_senaryosu.md`) & altyazı (`05_urun_demo_altyazi.srt`)
+- [x] **06 — Tek Sayfalık A4 PDF Broşür & Demo Davet E-postası:** `/brosur`, `/brosur/pdf`, hazır PDF `docs/pazarlama/Vetra_ERP_Brosur_A4.pdf` ve e-posta şablonları `docs/pazarlama/06_demo_davet_epostasi.md`
+- [x] **07 — İlk 3 Ay Hedefleri, Dönüşüm & CAC Ölçüm Planı:** `docs/pazarlama/07_hedefler_ve_olcum_plani.md`
 - [x] **Teslim — Canlı Sistem Demo Videosu (4 dk 08 sn, Gemini 3.8 TTS Doğal Türkçe Seslendirme):** `docs/pazarlama/Vetra_ERP_Sistem_Demo_5dk.mp4`
-- [x] **06 — A4 PDF Ürün Broşürü:** `/brosur` (gerçek Demirtaş Yapı Market pilot metrikleriyle senkronize).
 
 ---
 
