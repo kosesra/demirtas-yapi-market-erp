@@ -1,29 +1,29 @@
 1
-00:00:00,000 --> 00:00:07,000
+00:00:00,000 --> 00:00:05,290
 Yapı marketinizde siparişler hâlâ WhatsApp'ta kayboluyor,
 depo sayımınız bir türlü tutmuyor mu?
 
 2
-00:00:07,200 --> 00:00:16,000
+00:00:05,300 --> 00:00:14,620
 Vetra ERP ile Merkez ve OSB depolarınızı tek ekrandan yönetin.
-Demirde Ton-Kg, çimentoda Torba-Kg dönüşümleri otomatik hesaplanır.
+Demirde ton kilogram, çimentoda torba kilogram dönüşümleri otomatik hesaplanır.
 
 3
-00:00:16,200 --> 00:00:26,000
-Şantiyede internet kesilse bile Expo mobil uygulamamızdan sipariş alın.
-Risk limitini aşan sipariş Patron onayına düşer, bloke cariye mal çıkmaz.
+00:00:14,630 --> 00:00:22,840
+Şantiyede internet kesilse bile mobil uygulamadan sipariş alın.
+Risk limitini aşan siparişler Patron onayına düşer, bloke cariye mal çıkmaz.
 
 4
-00:00:26,200 --> 00:00:36,000
-Siparişinizi kısmi sevk edin, irsaliyeden tek tıkla çoklu KDV'li faturanızı kesin
-ve GİB uyumlu UBL-TR 1.2 XML çıktınızı anında indirin.
+00:00:22,850 --> 00:00:31,140
+Siparişinizi kısmi sevk edin, tek tıkla çoklu KDV'li faturanızı kesin
+ve GİB uyumlu e-Fatura XML dosyanızı anında indirin.
 
 5
-00:00:36,200 --> 00:00:46,000
-Akşam kapanışında 30 günlük çek ve açık fatura nakit akışınızı izleyin;
+00:00:31,150 --> 00:00:38,280
+Akşam kapanışında 30 günlük nakit akışınızı tek ekranda görün;
 salt-okunur Vetra Zeka'ya işletmenizi Türkçe sorun.
 
 6
-00:00:46,200 --> 00:00:55,000
+00:00:38,290 --> 00:00:45,700
 Eski Excel listenizi 15 dakikada ücretsiz aktarıyoruz.
 Hemen ücretsiz demo talep edin, Vetra ERP'yi kendi verinizle deneyin!

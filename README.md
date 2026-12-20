@@ -111,5 +111,5 @@ Tüm roller için ortak parola: **`12345678`**
 
 ## 5. Yapay Zekâ Kullanım Beyanı
 
-- **Google Gemini / Antigravity:** PHP/Laravel backend geliştirme, güvenlik denetimi (SQLi, XSS, RBAC, Audit Log), muhasebe/birim dönüşüm/yaşlandırma servislerinin tasarımı, GİB UBL-TR 1.2 XML uyumluluğu, Expo React Native saha satış uygulaması, PHPUnit test paketi, tanıtım sayfası SEO/analitik ve teknik dokümantasyon süreçlerinde geliştirme asistanı olarak kullanılmıştır.
-- **CapCut:** Ürün tanıtım videosunun kurgulanmasında kullanılmıştır.
+- **Google Gemini / Antigravity:** PHP/Laravel backend geliştirme, güvenlik denetimi (SQLi, XSS, CSRF, RBAC, Audit Log), muhasebe/birim dönüşüm/yaşlandırma servislerinin tasarımı, GİB UBL-TR 1.2 XML uyumluluğu, Expo React Native saha satış uygulaması & APK derlemesi, PHPUnit test paketi, tanıtım sayfası SEO/analitik, 5 sosyal medya görseli (Nano Banana) ve teknik dokümantasyon süreçlerinde kullanılmıştır.
+- **Gemini 3.8 TTS + Playwright + FFmpeg:** Gerçek canlı sistem ekranlarının yakalanması, doğal Türkçe seslendirme (`Orus`, 1.0x) ve demo videolarının (`46 sn` & `4 dk 08 sn`) kurgulanmasında kullanılmıştır.
