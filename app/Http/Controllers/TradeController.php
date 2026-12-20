@@ -194,53 +194,72 @@ class TradeController extends Controller
             }
         }
 
-        $createdOrder = DB::transaction(function () use ($data, $result, $needsApproval, $request) {
-            $nextSeq = ((int) DB::table('orders')->max('id')) + 1;
-            $orderNo = 'SIP-' . now()->format('Y') . '-' . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+        try {
+            $createdOrder = DB::transaction(function () use ($data, $result, $needsApproval, $request) {
+                $nextSeq = ((int) DB::table('orders')->max('id')) + 1;
+                $orderNo = 'SIP-' . now()->format('Y') . '-' . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
 
-            $orderId = DB::table('orders')->insertGetId([
-                'client_uuid' => $request->input('client_uuid') ?: null,
-                'order_no' => $orderNo,
-                'account_id' => $data['account_id'],
-                'warehouse_id' => $data['warehouse_id'],
-                'created_by' => Auth::id(),
-                'status' => $needsApproval ? 'pending_approval' : 'approved',
-                'general_discount_rate' => $data['general_discount_rate'] ?? 0,
-                'subtotal' => $result['subtotal'],
-                'discount_total' => $result['discount_total'],
-                'vat_total' => $result['vat_total'],
-                'grand_total' => $result['grand_total'],
-                'notes' => $data['notes'] ?? null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            foreach ($result['lines'] as $line) {
-                DB::table('order_items')->insert([
-                    'order_id' => $orderId,
-                    'product_id' => $line['product_id'],
-                    'quantity' => $line['quantity'],
-                    'entered_unit' => $line['entered_unit'],
-                    'entered_quantity' => $line['entered_quantity'],
-                    'shipped_quantity' => 0,
-                    'unit_price' => $line['unit_price'],
-                    'discount_rate' => $line['discount_rate'],
-                    'vat_rate' => $line['vat_rate'],
+                $orderId = DB::table('orders')->insertGetId([
+                    'client_uuid' => $request->input('client_uuid') ?: null,
+                    'order_no' => $orderNo,
+                    'account_id' => $data['account_id'],
+                    'warehouse_id' => $data['warehouse_id'],
+                    'created_by' => Auth::id(),
+                    'status' => $needsApproval ? 'pending_approval' : 'approved',
+                    'general_discount_rate' => $data['general_discount_rate'] ?? 0,
+                    'subtotal' => $result['subtotal'],
+                    'discount_total' => $result['discount_total'],
+                    'vat_total' => $result['vat_total'],
+                    'grand_total' => $result['grand_total'],
+                    'notes' => $data['notes'] ?? null,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+                foreach ($result['lines'] as $line) {
+                    DB::table('order_items')->insert([
+                        'order_id' => $orderId,
+                        'product_id' => $line['product_id'],
+                        'quantity' => $line['quantity'],
+                        'entered_unit' => $line['entered_unit'],
+                        'entered_quantity' => $line['entered_quantity'],
+                        'shipped_quantity' => 0,
+                        'unit_price' => $line['unit_price'],
+                        'discount_rate' => $line['discount_rate'],
+                        'vat_rate' => $line['vat_rate'],
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                AuditLogService::record('created', 'Order', $orderId, null, [
+                    'order_no' => $orderNo,
+                    'account_id' => $data['account_id'],
+                    'status' => $needsApproval ? 'pending_approval' : 'approved',
+                    'grand_total' => $result['grand_total'],
+                    'line_count' => count($result['lines']),
+                ]);
+
+                return ['id' => $orderId, 'order_no' => $orderNo];
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($request->filled('client_uuid')) {
+                $existingOrder = DB::table('orders')->where('client_uuid', $request->input('client_uuid'))->first();
+                if ($existingOrder) {
+                    $dupMsg = "Bu sipariş ({$existingOrder->order_no}) zaten sisteme aktarılmış (mükerrer kayıt engellendi).";
+                    if ($request->wantsJson()) {
+                        return response()->json([
+                            'status' => 'already_synced',
+                            'order_id' => $existingOrder->id,
+                            'order_no' => $existingOrder->order_no,
+                            'message' => $dupMsg,
+                        ], 200);
+                    }
+                    return back()->with('success', $dupMsg);
+                }
             }
-
-            AuditLogService::record('created', 'Order', $orderId, null, [
-                'order_no' => $orderNo,
-                'account_id' => $data['account_id'],
-                'status' => $needsApproval ? 'pending_approval' : 'approved',
-                'grand_total' => $result['grand_total'],
-                'line_count' => count($result['lines']),
-            ]);
-
-            return ['id' => $orderId, 'order_no' => $orderNo];
-        });
+            throw $e;
+        }
 
         $msg = $needsApproval
             ? "Müşteri risk limiti aşıldığı için sipariş ({$createdOrder['order_no']}) PATRON ONAYINA düşürüldü!"

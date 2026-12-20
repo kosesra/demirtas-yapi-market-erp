@@ -1,8 +1,11 @@
 @extends('layouts.app')
 @section('content')
-<div id="networkStatusBanner" class="alert alert-success d-flex justify-content-between align-items-center py-2 mb-3">
+<div id="networkStatusBanner" class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3">
     <span id="networkStatusText">🟢 Çevrimiçi — Siparişler anında sunucuya iletilir.</span>
-    <span id="offlineQueueBadge" class="badge bg-warning text-dark d-none">Bekleyen Offline Sipariş: 0</span>
+    <div class="d-flex align-items-center gap-2">
+        <span id="offlineQueueBadge" class="badge bg-warning text-dark d-none">Bekleyen Offline Sipariş: 0</span>
+        <button type="button" id="syncNowBtn" class="btn btn-sm btn-outline-dark d-none" onclick="syncOfflineOrders()">Şimdi Gönder</button>
+    </div>
 </div>
 @if(session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
 @if($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
@@ -619,28 +622,73 @@ function generateUUID() {
 }
 
 const QUEUE_KEY = 'demirtas_offline_orders_v2';
-const getQueue = () => JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+let isSyncingOffline = false;
+let offlineRetryTimer = null;
+
+const getQueue = () => {
+    try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
+};
+
 const saveQueue = (q) => {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
     const badge = document.getElementById('offlineQueueBadge');
+    const syncBtn = document.getElementById('syncNowBtn');
     if (badge) {
         badge.classList.toggle('d-none', q.length === 0);
         badge.textContent = `Bekleyen Offline Sipariş: ${q.length}`;
     }
+    if (syncBtn) {
+        syncBtn.classList.toggle('d-none', q.length === 0 || !navigator.onLine);
+    }
+    scheduleOfflineRetry();
 };
+
+function scheduleOfflineRetry() {
+    if (offlineRetryTimer) {
+        clearInterval(offlineRetryTimer);
+        offlineRetryTimer = null;
+    }
+    if (navigator.onLine && getQueue().length > 0) {
+        offlineRetryTimer = setInterval(() => {
+            if (navigator.onLine && getQueue().length > 0) {
+                syncOfflineOrders();
+            } else if (getQueue().length === 0 && offlineRetryTimer) {
+                clearInterval(offlineRetryTimer);
+                offlineRetryTimer = null;
+            }
+        }, 5000);
+    }
+}
+
+function resetOrderFormClean(orderForm, uuidInput) {
+    const container = document.getElementById('order-items');
+    if (container) {
+        while (container.children.length > 1) {
+            container.removeChild(container.lastElementChild);
+        }
+    }
+    orderForm.reset();
+    uuidInput.value = generateUUID();
+    document.querySelectorAll('#order-items .order-line').forEach(lineEl => populateLineUnits(lineEl));
+    recalcOrder();
+}
 
 function updateNetworkUI() {
     const banner = document.getElementById('networkStatusBanner');
     const text = document.getElementById('networkStatusText');
+    const syncBtn = document.getElementById('syncNowBtn');
     if (!banner || !text) return;
 
     if (navigator.onLine) {
-        banner.className = 'alert alert-success d-flex justify-content-between align-items-center py-2 mb-3';
+        banner.className = 'alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3';
         text.textContent = '🟢 Çevrimiçi — Siparişler anında sunucuya iletilir.';
-        syncOfflineOrders();
+        if (syncBtn) syncBtn.classList.toggle('d-none', getQueue().length === 0);
+        setTimeout(syncOfflineOrders, 600);
+        scheduleOfflineRetry();
     } else {
-        banner.className = 'alert alert-warning d-flex justify-content-between align-items-center py-2 mb-3';
+        banner.className = 'alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3';
         text.textContent = '🟠 Çevrimdışı Mod — Sipariş cihaz hafızasına kaydedilecek, internet gelince otomatik gönderilecek.';
+        if (syncBtn) syncBtn.classList.add('d-none');
     }
 }
 
@@ -654,8 +702,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('generalDiscountInput')?.addEventListener('input', () => recalcOrder());
     recalcOrder();
 
-    updateNetworkUI();
     saveQueue(getQueue());
+    updateNetworkUI();
 
     const orderForm = document.getElementById('newOrderForm');
     if (!orderForm) return;
@@ -666,64 +714,160 @@ document.addEventListener('DOMContentLoaded', () => {
     uuidInput.value = generateUUID();
     orderForm.appendChild(uuidInput);
 
-    orderForm.addEventListener('submit', function(e) {
-        if (!navigator.onLine) {
-            e.preventDefault();
-            const formData = new FormData(orderForm);
-            const payload = { items: [] };
+    function extractOrderPayload() {
+        const formData = new FormData(orderForm);
+        const payload = { items: [] };
+        formData.forEach((value, key) => {
+            if (key === '_token') return;
+            const match = key.match(/^items\[(\d+)\]\[(\w+)\]$/);
+            if (match) {
+                const idx = parseInt(match[1], 10);
+                if (!payload.items[idx]) payload.items[idx] = {};
+                payload.items[idx][match[2]] = value;
+            } else {
+                payload[key] = value;
+            }
+        });
+        payload.items = payload.items.filter(Boolean);
+        return payload;
+    }
 
-            formData.forEach((value, key) => {
-                const match = key.match(/^items\[(\d+)\]\[(\w+)\]$/);
-                if (match) {
-                    const idx = parseInt(match[1], 10);
-                    if (!payload.items[idx]) payload.items[idx] = {};
-                    payload.items[idx][match[2]] = value;
-                } else {
-                    payload[key] = value;
-                }
-            });
-            payload.items = payload.items.filter(Boolean);
+    function enqueueOrder(payload, message) {
+        const q = getQueue();
+        q.push(payload);
+        saveQueue(q);
+        alert(message);
+        resetOrderFormClean(orderForm, uuidInput);
+    }
 
-            const q = getQueue();
-            q.push(payload);
-            saveQueue(q);
-
-            alert('İnternet yok! Siparişiniz cihaz hafızasına güvenle kaydedildi. İnternet bağlandığında otomatik merkeze iletilecektir.');
-            orderForm.reset();
-            uuidInput.value = generateUUID();
-            recalcOrder();
+    orderForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        if (!orderForm.checkValidity()) {
+            orderForm.reportValidity();
+            return;
         }
-    });
-});
 
-async function syncOfflineOrders() {
-    const q = getQueue();
-    if (q.length === 0 || !navigator.onLine) return;
+        const payload = extractOrderPayload();
 
-    const remaining = [];
-    for (const item of q) {
+        if (!navigator.onLine) {
+            enqueueOrder(
+                payload,
+                'İnternet yok! Siparişiniz cihaz hafızasına güvenle kaydedildi. İnternet bağlandığında otomatik merkeze iletilecektir.'
+            );
+            return;
+        }
+
+        const submitBtn = document.getElementById('submitOrderBtn');
+        if (submitBtn) submitBtn.disabled = true;
+
         try {
-            const res = await fetch('{{ route("orders.store") }}', {
+            const res = await fetch(orderForm.action, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': '{{ csrf_token() }}'
                 },
-                body: JSON.stringify(item)
+                body: JSON.stringify(payload)
             });
-            if (!res.ok && res.status !== 422) {
-                remaining.push(item);
+
+            if (res.status === 419) {
+                enqueueOrder(
+                    payload,
+                    'Oturum doğrulama anahtarı yenileniyor. Siparişiniz kaybolmaması için kuyruğa alındı; sayfa yenilendikten sonra otomatik gönderilecek.'
+                );
+                window.location.reload();
+                return;
             }
+
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                alert(data.message || 'Sipariş başarıyla oluşturuldu.');
+                window.location.reload();
+                return;
+            }
+
+            const errMsg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : 'Sipariş kaydedilemedi.');
+            alert('Hata: ' + errMsg);
         } catch {
-            remaining.push(item);
+            enqueueOrder(
+                payload,
+                'Sunucuya ulaşılamadı! Siparişiniz kaybolmaması için çevrimdışı kuyruğa kaydedildi, bağlantı gelince otomatik gönderilecektir.'
+            );
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
+    });
+});
+
+async function syncOfflineOrders() {
+    if (isSyncingOffline) return;
+    const q = getQueue();
+    if (q.length === 0 || !navigator.onLine) return;
+
+    isSyncingOffline = true;
+    const syncBtn = document.getElementById('syncNowBtn');
+    if (syncBtn) {
+        syncBtn.disabled = true;
+        syncBtn.textContent = 'Gönderiliyor...';
     }
 
-    saveQueue(remaining);
-    if (remaining.length === 0) {
-        alert('✅ Bekleyen çevrimdışı siparişler başarıyla sunucuya aktarıldı!');
-        window.location.reload();
+    const remaining = [];
+    let syncedCount = 0;
+    const rejectedMessages = [];
+    let csrfExpired = false;
+
+    try {
+        for (const item of q) {
+            try {
+                const res = await fetch('{{ route("orders.store") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify(item)
+                });
+                if (res.ok) {
+                    syncedCount++;
+                } else if (res.status === 422) {
+                    const data = await res.json().catch(() => ({}));
+                    const msg = data.message || (data.errors ? Object.values(data.errors).flat()[0] : 'Doğrulama hatası');
+                    rejectedMessages.push(msg);
+                } else if (res.status === 419) {
+                    csrfExpired = true;
+                    remaining.push(item);
+                } else {
+                    remaining.push(item);
+                }
+            } catch {
+                remaining.push(item);
+            }
+        }
+
+        saveQueue(remaining);
+
+        if (csrfExpired) {
+            window.location.reload();
+            return;
+        }
+
+        if (syncedCount > 0 && rejectedMessages.length > 0) {
+            alert(`✅ ${syncedCount} çevrimdışı sipariş sunucuya aktarıldı, ancak ${rejectedMessages.length} sipariş reddedildi:\n• ${rejectedMessages.join('\n• ')}`);
+            window.location.reload();
+        } else if (syncedCount > 0) {
+            alert(`✅ ${syncedCount} çevrimdışı sipariş başarıyla sunucuya aktarıldı!`);
+            window.location.reload();
+        } else if (rejectedMessages.length > 0) {
+            alert(`⚠️ Çevrimdışı sipariş reddedildi:\n• ${rejectedMessages.join('\n• ')}`);
+        }
+    } finally {
+        isSyncingOffline = false;
+        if (syncBtn) {
+            syncBtn.disabled = false;
+            syncBtn.textContent = 'Şimdi Gönder';
+        }
     }
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   SafeAreaView,
   View,
@@ -35,7 +35,10 @@ export default function App() {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [isOnline, setIsOnline] = useState(true);
+  const [reachabilityTick, setReachabilityTick] = useState(0);
+  const [syncing, setSyncing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const syncInFlightRef = useRef(false);
 
   // Login state
   const [email, setEmail] = useState('');
@@ -86,45 +89,76 @@ export default function App() {
     })();
 
     const unsub = NetInfo.addEventListener((state) => {
-      setIsOnline(Boolean(state.isConnected));
+      const online = Boolean(state.isConnected && state.isInternetReachable !== false);
+      setIsOnline(online);
+      if (online && state.isInternetReachable === true) {
+        setReachabilityTick((t) => t + 1);
+      }
     });
     return () => unsub();
   }, []);
 
   const syncQueue = useCallback(async (activeToken, activeUrl) => {
+    if (syncInFlightRef.current || !activeToken) return 0;
     const raw = await AsyncStorage.getItem(KEYS.QUEUE);
     const items = raw ? JSON.parse(raw) : [];
-    if (!items.length || !activeToken) return;
+    if (!items.length) return 0;
+
+    syncInFlightRef.current = true;
+    setSyncing(true);
 
     const remaining = [];
     let syncedCount = 0;
+    const rejectedMessages = [];
 
-    for (const order of items) {
-      try {
-        const res = await fetch(`${activeUrl.replace(/\/$/, '')}/api/orders`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            Authorization: `Bearer ${activeToken}`,
-          },
-          body: JSON.stringify(order),
-        });
-        if (res.ok || res.status === 422) {
-          syncedCount++;
-        } else {
+    try {
+      for (const order of items) {
+        try {
+          const res = await fetch(`${activeUrl.replace(/\/$/, '')}/api/orders`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              Authorization: `Bearer ${activeToken}`,
+            },
+            body: JSON.stringify(order),
+          });
+          if (res.ok) {
+            syncedCount++;
+          } else if (res.status === 422) {
+            let msg = 'Doğrulama hatası';
+            try {
+              const errData = await res.json();
+              msg = errData.message || msg;
+            } catch {}
+            rejectedMessages.push(msg);
+          } else {
+            remaining.push(order);
+          }
+        } catch {
           remaining.push(order);
         }
-      } catch {
-        remaining.push(order);
       }
+
+      await AsyncStorage.setItem(KEYS.QUEUE, JSON.stringify(remaining));
+      setQueue(remaining);
+
+      if (syncedCount > 0 && rejectedMessages.length > 0) {
+        Alert.alert(
+          'Senkronizasyon Özeti',
+          `${syncedCount} sipariş sunucuya iletildi, ${rejectedMessages.length} sipariş reddedildi:\n• ${rejectedMessages.join('\n• ')}`
+        );
+      } else if (syncedCount > 0) {
+        Alert.alert('Senkronizasyon Tamamlandı', `${syncedCount} çevrimdışı sipariş sunucuya iletildi.`);
+      } else if (rejectedMessages.length > 0) {
+        Alert.alert('Sipariş Reddedildi', rejectedMessages.join('\n'));
+      }
+    } finally {
+      syncInFlightRef.current = false;
+      setSyncing(false);
     }
 
-    await AsyncStorage.setItem(KEYS.QUEUE, JSON.stringify(remaining));
-    setQueue(remaining);
-    if (syncedCount > 0) {
-      Alert.alert('Senkronizasyon Tamamlandı', `${syncedCount} çevrimdışı sipariş sunucuya iletildi.`);
-    }
+    return syncedCount;
   }, []);
 
   const fetchBootstrap = useCallback(async (activeToken, activeUrl) => {
@@ -140,8 +174,8 @@ export default function App() {
       setProducts(data.products || []);
       setWarehouses(data.warehouses || []);
       setSyncedAt(data.synced_at);
-      if (data.warehouses?.length && !selectedWarehouseId) {
-        setSelectedWarehouseId(data.warehouses[0].id);
+      if (data.warehouses?.length) {
+        setSelectedWarehouseId((prev) => prev || data.warehouses[0].id);
       }
       let latestOrders = [];
       try {
@@ -160,13 +194,35 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [selectedWarehouseId]);
+  }, []);
 
   useEffect(() => {
-    if (isOnline && token) {
-      syncQueue(token, apiUrl).then(() => fetchBootstrap(token, apiUrl));
-    }
-  }, [isOnline, token, apiUrl, syncQueue, fetchBootstrap]);
+    if (!isOnline || !token) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      await syncQueue(token, apiUrl);
+      if (!cancelled) {
+        await fetchBootstrap(token, apiUrl);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOnline, reachabilityTick, token, apiUrl, syncQueue, fetchBootstrap]);
+
+  // Android'de uçak modu kapatıldıktan sonra DNS 2-5 sn geç gelebilir; kuyruk boşalana kadar otomatik dene
+  useEffect(() => {
+    if (!isOnline || !token || queue.length === 0) return;
+    const interval = setInterval(async () => {
+      const synced = await syncQueue(token, apiUrl);
+      if (synced > 0) {
+        await fetchBootstrap(token, apiUrl);
+      }
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [isOnline, token, queue.length, apiUrl, syncQueue, fetchBootstrap]);
 
   async function handleLogin() {
     setLoading(true);
@@ -326,7 +382,7 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <View style={[styles.banner, isOnline ? styles.bannerOnline : styles.bannerOffline]}>
         <Text style={styles.bannerText}>
-          {isOnline ? '🟢 Çevrimiçi' : '🟠 Çevrimdışı Mod'} • {user?.name} • Kuyruk: {queue.length}
+          {syncing ? '🔄 Gönderiliyor...' : isOnline ? '🟢 Çevrimiçi' : '🟠 Çevrimdışı Mod'} • {user?.name} • Kuyruk: {queue.length}
         </Text>
         <TouchableOpacity onPress={handleLogout}>
           <Text style={styles.logoutLink}>Çıkış</Text>
@@ -492,8 +548,17 @@ export default function App() {
           </TouchableOpacity>
 
           {queue.length > 0 && isOnline && (
-            <TouchableOpacity style={[styles.secondaryBtn, { marginTop: 8 }]} onPress={() => syncQueue(token, apiUrl)}>
-              <Text style={styles.btnText}>Bekleyen {queue.length} Siparişi Şimdi Gönder</Text>
+            <TouchableOpacity
+              style={[styles.secondaryBtn, { marginTop: 8 }]}
+              disabled={syncing}
+              onPress={async () => {
+                const synced = await syncQueue(token, apiUrl);
+                if (synced > 0) await fetchBootstrap(token, apiUrl);
+              }}
+            >
+              <Text style={styles.btnText}>
+                {syncing ? 'Gönderiliyor...' : `Bekleyen ${queue.length} Siparişi Şimdi Gönder`}
+              </Text>
             </TouchableOpacity>
           )}
           {syncedAt && <Text style={styles.syncMeta}>Son katalog eşitleme: {syncedAt}</Text>}
