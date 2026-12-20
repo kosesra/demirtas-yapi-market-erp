@@ -11,41 +11,51 @@
 
 | Veri Kategorisi | Kaynak Satır | Sorunsuz Aktarılan | Düzeltilerek Aktarılan | Atlanan | Toplam Sistem Kaydı |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Cariler (`Cariler` sayfası)** | 312 | 189 | 123 | 0 | **312** (273 Müşteri, 39 Tedarikçi) |
-| **Ürünler (`Ürünler` sayfası)** | 498 | 256 | 242 | 0 | **498** |
+| **Cariler (`Cariler` sayfası)** | 312 | 162 | 150 | 0 | **312** (273 Müşteri, 39 Tedarikçi) |
+| **Ürünler (`Ürünler` sayfası)** | 498 | 249 | 249 | 0 | **498** (496 Aktif, 2 Pasif) |
 | **Depo Açılış Stok Hareketleri** | 996 | 996 | — | 0 | **996** (498 Ürün × 2 Depo) |
 | **Açılış Bakiye Devir Fişleri** | 255 | 255 | — | 0 | **255** (Sıfır bakiyeliler hariç) |
 
-* **Dövizli Cariler:** 3 tedarikçi (`€`, `EUR`, `Euro` formatlarından standart `EUR` olarak aktarıldı).
+* **Dövizli Cariler:** 3 tedarikçi (`€`, `EUR`, `Euro` → `EUR`).
 * **Otomatik Bloke Edilen Cariler (5 Adet):**
   1. `[120.01.274]` Ali Sevim - Sevim Elektrik — *Konkordato ilan etti, mal verme!*
   2. `[120.01.157]` Bulut İnşaat Tic. Ltd. Şti. — *KAPANDI - kullanma*
   3. `[120.01.065]` Uçar Tesisat Tic. Ltd. Şti. — *Konkordato ilan etti, mal verme!*
   4. `[120.01.036]` HALIL KORKMAZ - KORKMAZ HIRDAVAT — *kapalı hesap*
   5. `[120.01.063]` Şimşek Yapı Market A.Ş. — *kapalı hesap*
+* **Satıştan Kalkan / Pasife Alınan Ürünler (2 Adet):**
+  1. `[BOY-0056]` Dış Cephe Akrilik Boya Fildişi 7,5 L *(KULLANMA - SATIŞTAN KALKTI)*
+  2. `[YLT-0001]` Taşyünü Levha 5 cm *(KULLANMA - SATIŞTAN KALKTI)*
 
 ---
 
 ## 2. Tespit Edilen Veri Anomalileri ve Otomatik Düzeltmeler
 
-### A. Ürün Kartları, Birim Standardizasyonu ve Fiyat/KDV Temizliği
-* **Standart Dışı Birim Kısaltmaları:** Excel'de farklı biçimlerde yazılan `trb`, `TORBA`, `kilo`, `adt`, `ad.`, `pk`, `kt`, `m2`, `metrekare`, `mt`, `TON` değerleri standart Türkçe birimlere (`Torba`, `Kg`, `Adet`, `Paket`, `Kutu`, `m²`, `Metre`, `Ton`) dönüştürüldü.
-* **Çift Yönlü Birim Dönüşümü Düzeltmesi:**
-  * `Çimento` vb. ürünlerde ana birim `Torba`, alt birim `Kg` (`base_to_sub`: `1 Torba = 50 Kg` / `25 Kg`). Çevrimi boş bırakılan `25 kg`, `30 kg`, `5 kg` ürünlerde çevrim katsayısı ürün adından çıkarılarak raporlandı.
-  * `İnşaat Demiri` (Ø8–Ø32) ürünlerinde ana stok/satış birimi `Kg`, alım/toptan birimi `Ton` (`sub_to_base`: `1 Ton = 1.000 Kg`); `Bağ Teli` için `1 Rulo = 25 Kg` yönü doğru tanımlandı.
-* **KDV Dahil Fiyat Düzeltmesi:** Örneğin `DMR-0004` (*İnşaat Demiri Ø14 B420C*) satırındaki `33,44 KDV dahil` satış fiyatı (%20 KDV arındırılarak) **27,87 ₺ KDV hariç** olarak sisteme işlendi.
-* **Eski KDV Oranları:** Mevzuat öncesi kalan `%18` oranları `%20` olarak güncellendi (`%20`, `%10`, `%1` standartlaştırıldı).
-* **Fiyat Anomalisi Uyarısı:** `DMR-0007` (*İnşaat Demiri Ø20 B420C*) satırında satış fiyatının (`18,53 ₺`) alış fiyatının (`26,33 ₺`) altında olduğu tespit edilerek aktarım raporuna uyarı işlendi.
-* **Metin Stok Değerleri ve Bozuk Barkodlar:** `yok`, `bitti`, `sayılacak` ifadeleri `0` olarak; Excel bilimsel gösterimle bozulan (`8,60E+12`) barkodlar `null` olarak temizlendi.
-* **Boş/Mükerrer Stok Kodları:** Kodu boş olan satırlara (ör. `#12 Kara Sıva Alçısı 35 kg` → `URN-0012`) benzersiz kod atandı.
+### A. Cari Hesaplar (Sayı, Tarih, VKN ve Metin Temizliği)
+* **Bozuk Ondalık/Binlik ve Metin Bakiyeler:**
+  * `120.01.081` (`12,500,00` çift virgül) → **12.500,00 ₺**
+  * `120.01.255` (`1.250.50` çift nokta) → **1.250,50 ₺**
+  * `120.01.257` (`yaklaşık 15 bin`) → **15.000,00 ₺** *(muhasebe teyit uyarısıyla)*
+  * `120.01.166` (`4.500 (ödeme sözü var)`) → **4.500,00 ₺**, parantez içi not `notes` alanına taşındı.
+  * `120.01.178`, `120.01.056` (`?` belirsiz bakiye) → `0,00 ₺` *(muhasebe teyit uyarısıyla)*.
+  * Negatif borçlu 4 cari (`120.01.136`, `120.01.143`, `120.01.129`, `120.01.250`) alacak (`A`) yönünde işlendi.
+* **Hatalı ve Karışık Tarihler:**
+  * İmkansız tarihler (`31.02.2025` — satır #32 ve #188) ve metin (`geçen yıl` — satır #45) → `2025-12-31` olarak düzeltildi.
+  * 31.12.2025 devir kesiminden ileri tarihler (`14.02.2027` — satır #138 ve #184) → `2025-12-31` olarak düzeltildi.
+  * ABD `MM/DD/YYYY` tarihleri (`10/13/2025`, `12/13/2025`, `12/18/2025`) doğru ISO tarihe (`2025-10-13` vb.) çevrildi.
+* **VKN / TCKN, İl ve İletişim Temizliği:**
+  * Excel'in baştaki sıfırını sildiği **8 adet 8–9 haneli VKN** (`371606023` → `0371606023`, `45614943` → `0045614943`) GİB uyumlu 10 haneye tamamlandı.
+  * Aynı VKN'yi paylaşan **17 mükerrer cari çifti** ve 10 haneden kısa telefon numaraları denetim raporunda işaretlendi.
+  * İl isimleri (`Sıvas`, `SIVAS`, `KAYSERI`, `ERZINCAN`) **6 standart Türkçe ile** birleştirildi (`Erzincan, Kayseri, Malatya, Sivas, Tokat, Yozgat`).
 
-### B. Cari Hesaplar, Risk Limiti ve Tarih Temizliği
-* **Risk Limitleri:** `"limitsiz"` ifadeleri `is_unlimited_risk = true`, `"25 bin"` gibi metinler sayısal `25000.00`, binlik noktalı `"50.000"` gibi tutarlar `50000.00` olarak ayrıştırıldı.
-* **Karışık Tarih Formatları:** `17.08.2025`, `17/10/25`, `2025-11-27`, `07-04-2025`, `12/1/24` formatlarındaki son işlem tarihleri `YYYY-MM-DD` standardına dönüştürülerek devir bakiyesi vade tarihlerine işlendi.
-* **Geçersiz E-posta ve Boş Cari Kodları:** Bozuk e-postalar (`muhasebe@@yapi.com`) temizlendi; boş cari kodlarına `120.99.XXXX` / `320.99.XXXX` formatında benzersiz kod atandı.
+### B. Ürün Kartları, Birimler, Fiyatlar ve Stoklar
+* **Birim & Çevrim Düzeltmesi:** `trb`, `kilo`, `adt`, `ad.`, `pk`, `kt`, `m2`, `mt` → standart birimler (`Torba`, `Kg`, `Adet`, `Paket`, `Kutu`, `m²`, `Metre`, `Ton`). Çimento (`1 Torba = 50/25 Kg`), İnşaat Demiri (`1 Ton = 1.000 Kg`, `sub_to_base`), Bağ Teli (`1 Rulo = 25 Kg`), Seramik (`1 Kutu = 1,44 m²`) doğru yönde eşlendi.
+* **Kategori Birleştirme:** Büyük/küçük Türkçe harf farklılıklarından oluşan 16 dağınık kategori **12 temiz kategoriye** indirildi.
+* **KDV & Fiyat Temizliği:** `DMR-0004` (`33,44 KDV dahil` → `27,87 ₺`) ve `ELK-0041` (`38,68 KDV dahil` → `32,23 ₺`) KDV hariç fiyata indirildi; eski `%18` KDV'ler `%20` yapıldı; `sorulacak` / `-` / boş fiyatlar ve alışın altındaki 9 satış fiyatı denetim raporuna uyarı olarak işlendi.
+* **Stok ve Barkod Temizliği:** Negatif (`-91`, `-73` vb.) ve metin (`yok`, `bitti`, `sayılacak`) stoklar `0` olarak düzeltildi; `Adet` birimli ürünlerdeki küsüratlı stoklar (`12,5`, `7,25`, `3,5`) sayım uyarısı olarak raporlandı; bilimsel gösterimli (10) ve mükerrer (3) barkodlar temizlendi.
 
 ---
 
-## 3. İdempotency (Tekrar Çalıştırılabilirlik) Doğrulaması
+## 3. İdempotency Doğrulaması
 
-`tests/Feature/ErpWorkflowTest::test_excel_import_is_idempotent_and_fixes_unit_directions_and_kdv_dahil` otomatik testi kapsamında `app:import-legacy-data` komutu aynı veritabanında art arda iki kez çalıştırılmış; ikinci çalıştırmada `accounts` (312), `products` (498), `stock_movements` (996) ve `account_transactions` (255) satır sayılarının **birebir sabit kaldığı** doğrulanmıştır.
+`tests/Feature/ErpWorkflowTest::test_excel_import_is_idempotent_and_fixes_unit_directions_and_kdv_dahil` testi `app:import-legacy-data` komutunu aynı veritabanında 2 kez arka arkaya çalıştırarak tüm satır sayılarının (`312` cari, `498` ürün, `996` açılış stoğu, `255` devir fişi) ve yukarıdaki tüm kenar durumlarının birebir korunduğunu doğrular.

@@ -110,6 +110,7 @@ class MobileApiController extends Controller
             ->groupBy('product_id');
 
         $products = DB::table('products')
+            ->where('is_active', true)
             ->orderBy('name')
             ->get()
             ->map(function ($p) use ($stockByProduct, $unitService) {

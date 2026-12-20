@@ -303,6 +303,19 @@ class ErpWorkflowTest extends TestCase
         $this->assertNotNull($rebar4);
         $this->assertEquals(27.87, (float) $rebar4->sale_price);
 
+        // Kritik Excel sayı / tarih / VKN / pasif ürün kenar durumları doğrulanmalı
+        $this->assertEquals(12500.00, (float) DB::table('accounts')->where('code', '120.01.081')->value('opening_balance')); // 12,500,00
+        $this->assertEquals(1250.50, (float) DB::table('accounts')->where('code', '120.01.255')->value('opening_balance'));  // 1.250.50
+        $this->assertEquals(15000.00, (float) DB::table('accounts')->where('code', '120.01.257')->value('opening_balance')); // yaklaşık 15 bin
+        $this->assertEquals('2025-10-13', DB::table('accounts')->where('code', '120.01.114')->value('last_transaction_date')); // 10/13/2025
+        $this->assertEquals('2025-12-31', DB::table('accounts')->where('code', '120.01.283')->value('last_transaction_date')); // 31.02.2025
+        $this->assertEquals('2025-12-31', DB::table('accounts')->where('code', '120.01.167')->value('last_transaction_date')); // 14.02.2027
+        $this->assertEquals('0371606023', DB::table('accounts')->where('code', '120.01.137')->value('tax_number'));            // 9 hane -> 10 hane VKN
+        $this->assertFalse((bool) DB::table('products')->where('code', 'BOY-0056')->value('is_active'));                        // SATIŞTAN KALKTI
+        $this->assertFalse((bool) DB::table('products')->where('code', 'YLT-0001')->value('is_active'));                        // SATIŞTAN KALKTI
+        $this->assertEquals(12, DB::table('products')->distinct()->count('category'));
+        $this->assertEquals(6, DB::table('accounts')->distinct()->count('city'));
+
         // Konkordato/Kapalı cariler bloke edilmiş olmalı
         $this->assertGreaterThanOrEqual(5, DB::table('accounts')->where('is_blocked', true)->count());
 

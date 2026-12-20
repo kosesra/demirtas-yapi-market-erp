@@ -87,7 +87,7 @@ class TradeController extends Controller
             ->get()
             ->groupBy('product_id');
 
-        $products = DB::table('products')->orderBy('name')->get()->map(function ($p) use ($stockByProductWarehouse, $unitService) {
+        $products = DB::table('products')->where('is_active', true)->orderBy('name')->get()->map(function ($p) use ($stockByProductWarehouse, $unitService) {
             $whStocks = [];
             foreach ($stockByProductWarehouse->get($p->id, collect()) as $row) {
                 $whStocks[(string) $row->warehouse_id] = round((float) $row->qty, 3);
@@ -156,6 +156,9 @@ class TradeController extends Controller
         try {
             foreach ($data['items'] as $row) {
                 $product = DB::table('products')->where('id', $row['product_id'])->first();
+                if (isset($product->is_active) && !$product->is_active) {
+                    throw new \InvalidArgumentException("'{$product->name}' ürünü satıştan kaldırıldığı (pasif) için siparişe eklenemez!");
+                }
                 $enteredQty = (float) $row['quantity'];
                 $enteredUnit = trim((string) ($row['unit'] ?? $product->unit));
                 $baseQty = $unitService->toBaseQuantity($enteredQty, $enteredUnit, $product);

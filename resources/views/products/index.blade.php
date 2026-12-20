@@ -191,10 +191,13 @@
                     $relation = $unitService->formatRelation($p);
                     $isCritical = $p->critical_stock > 0 && $total <= $p->critical_stock;
                 @endphp
-                <tr class="{{ $isCritical ? 'table-warning' : '' }}">
+                <tr class="{{ !$p->is_active ? 'table-secondary text-muted' : ($isCritical ? 'table-warning' : '') }}">
                     <td class="fw-semibold">{{ $p->code }}</td>
                     <td>
                         {{ $p->name }}
+                        @if(!$p->is_active)
+                            <span class="badge bg-dark ms-1">PASİF / SATIŞTAN KALKTI</span>
+                        @endif
                         @if($isCritical)
                             <span class="badge bg-danger ms-1">Kritik Stok (Min: {{ $unitService->formatNumber((float)$p->critical_stock) }} {{ $p->unit }})</span>
                         @endif
