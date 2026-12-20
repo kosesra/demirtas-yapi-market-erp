@@ -58,6 +58,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('products_and_stocks_tables');
+        Schema::dropIfExists('stock_movements');
+        Schema::dropIfExists('products');
+        Schema::dropIfExists('warehouses');
     }
 };

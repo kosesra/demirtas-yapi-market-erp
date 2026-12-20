@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
@@ -26,16 +26,7 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            // İşlem Günlüğüne (Audit Log) Giriş Kaydı At
-            DB::table('audit_logs')->insert([
-                'user_id' => Auth::id(),
-                'action' => 'login',
-                'model_type' => 'User',
-                'model_id' => Auth::id(),
-                'ip_address' => $request->ip(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            AuditLogService::record('login', 'User', Auth::id(), null, ['email' => $credentials['email']]);
 
             return redirect()->intended(route('dashboard'));
         }
@@ -47,6 +38,10 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        if (Auth::check()) {
+            AuditLogService::record('logout', 'User', Auth::id());
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

@@ -99,6 +99,11 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('commercial_flow_tables');
+        Schema::dropIfExists('collections');
+        Schema::dropIfExists('invoices');
+        Schema::dropIfExists('waybill_items');
+        Schema::dropIfExists('waybills');
+        Schema::dropIfExists('order_items');
+        Schema::dropIfExists('orders');
     }
 };
