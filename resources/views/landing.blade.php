@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vetra ERP | Yapı Marketler İçin Çevrimdışı Saha Satış, Stok & e-Fatura Yazılımı</title>
-    <meta name="description" content="Vetra ERP: Sivas ve Türkiye geneli yapı market, nalburiye ve inşaat malzemeleri firmaları için offline-first Android saha satış, çoklu depo stok takibi, cari risk/konkordato blokajı, UBL-TR e-Fatura ve Patron AI asistanı.">
+    <meta name="description" content="Vetra ERP: Sivas ve Türkiye geneli yapı market, nalburiye ve inşaat malzemeleri firmaları için offline-first Android saha satış, çoklu depo stok takibi, cari risk/konkordato blokajı, UBL-TR e-Fatura ve Vetra Zeka asistanı.">
     <meta name="keywords" content="vetra erp, yapı market erp, nalburiye stok takip programı, çevrimdışı saha satış uygulaması, inşaat malzemeleri ön muhasebe, çoklu depo yönetimi, ubl-tr e-fatura yazılımı, cari risk limiti takibi">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="{{ url('/tanitim') }}">
@@ -12,7 +12,7 @@
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:title" content="Vetra ERP — Saha ve Depo Operasyonları İçin Yeni Nesil Ticari İşletim Sistemi">
-    <meta property="og:description" content="Şantiyede internet kesilse bile sipariş alan Android ERP, otomatik risk blokajı ve Patron AI asistanı.">
+    <meta property="og:description" content="Şantiyede internet kesilse bile sipariş alan Android ERP, otomatik risk blokajı ve Vetra Zeka asistanı.">
     <meta property="og:url" content="{{ url('/tanitim') }}">
 
     <!-- Yapılandırılmış Veri (Schema.org JSON-LD: SoftwareApplication) -->
@@ -106,7 +106,7 @@
                 <div class="col-lg-5">
                     <div class="card bg-dark border-secondary text-light shadow-lg">
                         <div class="card-header border-secondary d-flex justify-content-between align-items-center">
-                            <span class="fw-semibold text-warning"><i class="bi bi-robot me-2"></i>Vetra Patron AI Asistanı</span>
+                            <span class="fw-semibold text-warning"><i class="bi bi-robot me-2"></i>Vetra Zeka</span>
                             <span class="badge bg-success">Salt-Okunur Güvenli</span>
                         </div>
                         <div class="card-body">
@@ -114,7 +114,7 @@
                                 <strong>Patron:</strong> "Konkordato nedeniyle bloke edilen cariler ve en borçlu müşteriler kimler?"
                             </div>
                             <div class="p-3 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25 small">
-                                <strong>Vetra AI Yanıtı:</strong><br>
+                                <strong>Vetra Zeka Yanıtı:</strong><br>
                                 • Eski Excel kaydından aktarılan <strong>5 cari hesap</strong> konkordato/kapalı hesap notu nedeniyle satışa bloke edildi.<br>
                                 • Açık alacakların <strong>%68'i</strong> 0–30 gün vade diliminde, vadesi 90+ günü aşan 2 cari için tahsilat uyarısı aktif.
                             </div>
@@ -187,7 +187,7 @@
                 <div class="col-md-6 col-lg-4">
                     <div class="card h-100 border-0 shadow-sm p-3"><div class="card-body">
                         <div class="feature-icon mb-3"><i class="bi bi-graph-up-arrow"></i></div>
-                        <h5 class="fw-bold">Vade Yaşlandırma &amp; Patron AI</h5>
+                        <h5 class="fw-bold">Vade Yaşlandırma &amp; Vetra Zeka</h5>
                         <p class="text-muted small mb-0">Açık alacakları 0-30, 31-60, 61-90 ve 90+ gün dilimlerinde analiz edin; Patron panelinde doğal dille anlık finansal sorgular çalıştırın.</p>
                     </div></div>
                 </div>
@@ -242,18 +242,18 @@
                 <div class="col-lg-4">
                     <div class="card h-100 shadow-sm">
                         <div class="card-header bg-white py-3 text-center">
-                            <h5 class="fw-bold mb-1">Kurumsal &amp; Patron AI</h5>
+                            <h5 class="fw-bold mb-1">Kurumsal &amp; Vetra Zeka</h5>
                             <span class="text-muted small">Çok Şubeli Yapı Market Zincirleri</span>
                         </div>
                         <div class="card-body d-flex flex-column">
                             <div class="text-center my-3"><span class="display-6 fw-bold">2.490 ₺</span><span class="text-muted">/ay</span></div>
                             <ul class="list-unstyled small mb-4">
                                 <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Sınırsız Kullanıcı &amp; Sınırsız Depo/Şube</li>
-                                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Vetra Patron AI Doğal Dil Asistanı</strong></li>
+                                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Vetra Zeka Doğal Dil Asistanı</strong></li>
                                 <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>TCMB Canlı Kur &amp; Dövizli Cari Yönetimi</li>
                                 <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>7/24 Öncelikli Mühendislik Desteği</li>
                             </ul>
-                            <a href="#demo-talep" onclick="selectPlan('Kurumsal & Patron AI (2.490 TL/ay)')" class="btn btn-outline-dark mt-auto w-100">Kurumsal Teklif Al</a>
+                            <a href="#demo-talep" onclick="selectPlan('Kurumsal & Vetra Zeka (2.490 TL/ay)')" class="btn btn-outline-dark mt-auto w-100">Kurumsal Teklif Al</a>
                         </div>
                     </div>
                 </div>
@@ -303,7 +303,7 @@
                                         <select class="form-select" id="leadPlan">
                                             <option value="Profesyonel Saha & Depo (1.390 TL/ay)" selected>Profesyonel Saha &amp; Depo (1.390 ₺/ay)</option>
                                             <option value="Başlangıç Paketi (790 TL/ay)">Başlangıç — Tek Depo (790 ₺/ay)</option>
-                                            <option value="Kurumsal & Patron AI (2.490 TL/ay)">Kurumsal &amp; Patron AI (2.490 ₺/ay)</option>
+                                            <option value="Kurumsal & Vetra Zeka (2.490 TL/ay)">Kurumsal &amp; Vetra Zeka (2.490 ₺/ay)</option>
                                         </select>
                                     </div>
                                     <div class="col-md-6">

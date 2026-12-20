@@ -2,7 +2,7 @@
 @section('content')
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
-        <h3 class="mb-0">Patron Karar Destek Paneli &amp; AI Asistan</h3>
+        <h3 class="mb-0">Patron Karar Destek Paneli &amp; Vetra Zeka</h3>
         <small class="text-muted">TCMB EUR: {{ number_format($eurInfo['rate'], 4, ',', '.') }} ₺ ({{ $eurInfo['date'] }})</small>
     </div>
     <span class="badge bg-dark fs-6">30 Günlük Beklenen Nakit Girişi: ₺{{ number_format($cashFlowForecast['total_expected_30d'], 2, ',', '.') }}</span>
@@ -53,14 +53,14 @@
     <div class="col-lg-6">
         <div class="card shadow-sm border-info h-100">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <span class="fw-bold">Vetra Patron AI Asistanı</span>
+                <span class="fw-bold">Vetra Zeka</span>
                 <span class="badge bg-info text-dark">
                     {{ $hasGeminiKey ? 'Gemini LLM • Salt Okunur' : 'Canlı Analiz • Salt Okunur' }}
                 </span>
             </div>
             <div class="card-body d-flex flex-column">
                 <div id="ai-chat-box" class="bg-light border rounded p-3 mb-2 flex-grow-1" style="min-height: 230px; max-height: 320px; overflow-y: auto; white-space: pre-line;">
-                    <div class="text-muted small">Merhaba Ahmet Bey! Veritabanına yalnızca salt okunur (read-only) erişiyorum. Aşağıdaki hızlı sorulardan birini seçebilir veya kendi sorunuzu yazabilirsiniz.</div>
+                    <div class="text-muted small">Merhaba Ahmet Bey! Ben Vetra Zeka. Veritabanına yalnızca salt okunur (read-only) erişiyorum. Aşağıdaki hızlı sorulardan birini seçebilir veya kendi sorunuzu yazabilirsiniz.</div>
                 </div>
                 <div class="d-flex flex-wrap gap-1 mb-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="quickAsk('Bu ay en çok borcu olan 5 müşteri kim?')">En borçlu 5 müşteri</button>
@@ -213,7 +213,7 @@ async function sendAiQuestion() {
             body: JSON.stringify({ question })
         });
         const data = await response.json();
-        appendChatMessage('AI Asistan:\n', data.answer || 'Yanıt alınamadı.', 'mt-1 p-2 bg-white border rounded small');
+        appendChatMessage('Vetra Zeka:\n', data.answer || 'Yanıt alınamadı.', 'mt-1 p-2 bg-white border rounded small');
     } catch {
         appendChatMessage('Sistem:', 'Bağlantı hatası oluştu, lütfen tekrar deneyin.', 'mt-1 p-2 bg-danger-subtle border rounded small');
     } finally {

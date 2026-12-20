@@ -50,7 +50,7 @@
                     @endif
                     @if(auth()->user()->hasRole('patron'))
                     <li class="nav-item">
-                        <a class="nav-link fw-bold text-info {{ request()->routeIs('patron.*') ? 'active' : '' }}" href="{{ route('patron.index') }}">Patron Paneli &amp; AI</a>
+                        <a class="nav-link fw-bold text-info {{ request()->routeIs('patron.*') ? 'active' : '' }}" href="{{ route('patron.index') }}">Patron Paneli &amp; Vetra Zeka</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('audit.*') ? 'active fw-semibold' : '' }}" href="{{ route('audit.index') }}">İşlem Kayıtları</a>

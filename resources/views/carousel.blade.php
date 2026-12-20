@@ -355,17 +355,17 @@
         </div>
     </div>
 
-    <!-- SLAYT 7: PATRON AI -->
+    <!-- SLAYT 7: VETRA ZEKA -->
     <div class="slide dark slide-break">
         <div class="top-bar"></div>
         <div class="slide-inner">
-            <span class="badge">PATRON KARAR DESTEK • SALT-OKUNUR AI</span>
+            <span class="badge">PATRON KARAR DESTEK • VETRA ZEKA</span>
             <h2>Akşam Kapanışında Veritabanınıza Türkçe Soru Sorun</h2>
             <p>Rapor filtreleriyle uğraşmadan, işletmenizin güncel durumunu saniyeler içinde öğrenin.</p>
             <div class="box">
                 <div class="box-title">Patron Sorusu:</div>
                 <p style="margin-bottom:12pt; color:#ffffff;">"Bu ay en çok borcu olan 5 müşteri kim? Geçen haftaya göre çimento satışı ne durumda?"</p>
-                <div class="box-title" style="color:#34d399;">Vetra Patron AI (Read-Only Güvenli):</div>
+                <div class="box-title" style="color:#34d399;">Vetra Zeka (Read-Only Güvenli):</div>
                 <p style="margin-bottom:0; font-size:10.8pt;">Canlı veritabanından anlık borç sıralamasını, 90+ gün gecikmeleri, haftalık çimento satış kıyasını ve 30 günlük nakit girişini raporlar — <strong>hiçbir koşulda kayıt silemez veya değiştiremez</strong>.</p>
             </div>
             <table class="stat-table">
@@ -377,7 +377,7 @@
             </table>
         </div>
         <div class="footer">
-            <table class="footer-table"><tr><td>Vetra ERP — Patron Paneli &amp; AI Asistan</td><td class="footer-right">07 / 08</td></tr></table>
+            <table class="footer-table"><tr><td>Vetra ERP — Patron Paneli &amp; Vetra Zeka</td><td class="footer-right">07 / 08</td></tr></table>
         </div>
     </div>
 
@@ -392,7 +392,7 @@
                 <tr>
                     <td class="stat-cell"><span class="stat-num">790 ₺</span><span class="stat-lbl"><strong>Başlangıç / ay</strong><br>1 Depo • 3 Kullanıcı<br>UBL-TR e-Fatura</span></td>
                     <td class="stat-cell featured"><span class="stat-num">1.390 ₺</span><span class="stat-lbl"><strong>Profesyonel / ay</strong><br>Offline Mobil APK<br>Çoklu Depo &amp; Risk</span></td>
-                    <td class="stat-cell"><span class="stat-num">2.490 ₺</span><span class="stat-lbl"><strong>Kurumsal / ay</strong><br>Sınırsız Şube<br>+ Patron AI</span></td>
+                    <td class="stat-cell"><span class="stat-num">2.490 ₺</span><span class="stat-lbl"><strong>Kurumsal / ay</strong><br>Sınırsız Şube<br>+ Vetra Zeka</span></td>
                 </tr>
             </table>
             <div class="box" style="margin-top: 20pt; text-align:center;">

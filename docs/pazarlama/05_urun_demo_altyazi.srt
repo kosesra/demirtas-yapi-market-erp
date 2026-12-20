@@ -21,7 +21,7 @@ ve GİB uyumlu UBL-TR 1.2 XML çıktınızı anında indirin.
 5
 00:00:36,200 --> 00:00:46,000
 Akşam kapanışında 30 günlük çek ve açık fatura nakit akışınızı izleyin;
-salt-okunur Patron AI asistanına işletmenizi Türkçe sorun.
+salt-okunur Vetra Zeka'ya işletmenizi Türkçe sorun.
 
 6
 00:00:46,200 --> 00:00:55,000

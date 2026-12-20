@@ -1,6 +1,6 @@
 # Vetra ERP — Yapı Market ve İnşaat Malzemeleri Ticari İşletim Sistemi
 
-**Vetra ERP**; Sivas ve çevre illerdeki (Kayseri, Tokat, Yozgat, Erzincan) orta ve büyük ölçekli yapı marketler, nalburiyeler ve inşaat malzemeleri toptancıları için geliştirilmiş **offline-first saha satış (Web + Expo React Native), çoklu depo & çift birim dönüşümü, cari risk/konkordato blokajı, GİB UBL-TR 1.2 e-Fatura ve salt-okunur Patron AI** platformudur.
+**Vetra ERP**; Sivas ve çevre illerdeki (Kayseri, Tokat, Yozgat, Erzincan) orta ve büyük ölçekli yapı marketler, nalburiyeler ve inşaat malzemeleri toptancıları için geliştirilmiş **offline-first saha satış (Web + Expo React Native), çoklu depo & çift birim dönüşümü, cari risk/konkordato blokajı, GİB UBL-TR 1.2 e-Fatura ve salt-okunur Vetra Zeka** platformudur.
 
 - **Canlı Sistem Girişi:** https://demirtas-yapi-market-erp-production.up.railway.app/login
 - **Canlı Tanıtım & Demo Sitesi:** https://demirtas-yapi-market-erp-production.up.railway.app/tanitim
@@ -19,7 +19,7 @@
 | **Frontend & Arayüz** | Laravel Blade, Bootstrap 5.3, canlı birim dönüşüm ve risk önizlemeli formlar, kurumsal SVG rotaları (`/vetra-logo.svg`, `/vetra-icon.svg`) |
 | **Mobil & Offline-First Altyapı** | **Expo / React Native** saha satış uygulaması (`/mobile`) + Laravel Bearer Token REST API (`/api/auth/login`, `/api/bootstrap`, `/api/orders`) + `client_uuid` idempotency korumalı çevrimdışı kuyruk |
 | **e-Dönüşüm & Dış Entegrasyonlar** | GİB UBL-TR 1.2 XML (çoklu KDV `<cac:TaxSubtotal>`, satır iskontosu `<cac:AllowanceCharge>`, UN/ECE birim kodları `BG`/`KGM`/`TNE`/`MTK`/`C62`), TCMB canlı EUR kur servisi (`today.xml`) |
-| **Yapay Zekâ (Patron AI)** | Salt-okunur (Read-Only) Google Gemini API entegrasyonu (`GEMINI_API_KEY`) + yazma/silme güvenlik kalkanı + API anahtarı olmadan çalışan canlı veritabanı analiz motoru |
+| **Yapay Zekâ (Vetra Zeka)** | Salt-okunur (Read-Only) Google Gemini API entegrasyonu (`GEMINI_API_KEY`) + yazma/silme güvenlik kalkanı + API anahtarı olmadan çalışan canlı veritabanı analiz motoru |
 | **Test & Kalite** | PHPUnit birim ve uçtan uca entegrasyon testleri (KDV/iskonto kuruş mutabakatı, FIFO yaşlandırma, birim dönüşümü, RBAC, UBL-TR XML, offline idempotency, Excel aktarım idempotency, SQLi & AI güvenlik) |
 
 ---

@@ -69,8 +69,8 @@
             </div>
             <div class="col-6">
                 <div class="mod-card">
-                    <div class="fw-bold small mb-1"><i class="bi bi-robot text-warning me-1"></i> Patron AI &amp; Akıllı Excel Göçü</div>
-                    <p class="small text-muted mb-0" style="font-size: 0.78rem;">Eski Excel kayıtlarınızı 15 dakikada ücretsiz temizleyip aktarıyoruz. Vade yaşlandırma ve alacakları Patron AI'a Türkçe sorun.</p>
+                    <div class="fw-bold small mb-1"><i class="bi bi-robot text-warning me-1"></i> Vetra Zeka &amp; Akıllı Excel Göçü</div>
+                    <p class="small text-muted mb-0" style="font-size: 0.78rem;">Eski Excel kayıtlarınızı 15 dakikada ücretsiz temizleyip aktarıyoruz. Vade yaşlandırma ve alacakları Vetra Zeka'ya Türkçe sorun.</p>
                 </div>
             </div>
         </div>
@@ -103,9 +103,9 @@
             </div>
             <div class="col-4">
                 <div class="price-card">
-                    <div class="fw-bold small">Kurumsal &amp; Patron AI</div>
+                    <div class="fw-bold small">Kurumsal &amp; Vetra Zeka</div>
                     <div class="fs-5 fw-bold text-dark my-1">2.490 ₺<span class="fs-6 fw-normal text-muted">/ay</span></div>
-                    <div class="text-muted" style="font-size: 0.72rem;">Sınırsız Kullanıcı &amp; Depo • Patron AI Asistanı • TCMB Kur</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Sınırsız Kullanıcı &amp; Depo • Vetra Zeka Asistanı • TCMB Kur</div>
                 </div>
             </div>
         </div>

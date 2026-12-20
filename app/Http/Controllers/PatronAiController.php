@@ -162,7 +162,7 @@ class PatronAiController extends Controller
             $primaryModel = trim((string) config('services.gemini.model', 'gemini-3.5-flash-lite')) ?: 'gemini-3.5-flash-lite';
             $candidateModels = array_values(array_unique([$primaryModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.1-flash-lite']));
 
-            $systemPrompt = "Sen Demirtaş Yapı Market'in Vetra ERP sistemindeki salt-okunur (read-only) Patron İş Zekâsı Asistanısın. "
+            $systemPrompt = "Sen Demirtaş Yapı Market'in Vetra ERP sistemindeki salt-okunur (read-only) Vetra Zeka asistanısın. "
                 . "Sana aşağıda veritabanından anlık çekilen GERÇEK ve GÜNCEL veriler JSON olarak veriliyor. "
                 . "Sadece bu verilere dayanarak kısa, net, Türkçe ve rakamsal (₺ formatlı, birimli) yanıt ver. "
                 . "Asla veri uydurma; veri 0 ise 0 olarak belirt. Asla yazma/silme işlemi yaptığını iddia etme.";
@@ -201,14 +201,14 @@ class PatronAiController extends Controller
                             ]);
                         }
                     } else {
-                        Log::warning('Patron AI Gemini call failed', [
+                        Log::warning('Vetra Zeka Gemini call failed', [
                             'model' => $model,
                             'status' => $response->status(),
                             'error' => data_get($response->json(), 'error.message'),
                         ]);
                     }
                 } catch (\Throwable $e) {
-                    Log::warning('Patron AI Gemini exception', [
+                    Log::warning('Vetra Zeka Gemini exception', [
                         'model' => $model,
                         'error' => $e->getMessage(),
                     ]);
