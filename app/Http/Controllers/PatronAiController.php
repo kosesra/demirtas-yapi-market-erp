@@ -159,8 +159,8 @@ class PatronAiController extends Controller
         // 2. Gemini API Anahtarı varsa canlı LLM ile doğal dil yanıtı üret
         $apiKey = trim((string) config('services.gemini.api_key'));
         if ($apiKey !== '') {
-            $primaryModel = trim((string) config('services.gemini.model', 'gemini-2.5-flash')) ?: 'gemini-2.5-flash';
-            $candidateModels = array_values(array_unique([$primaryModel, 'gemini-2.5-flash-lite', 'gemini-2.0-flash']));
+            $primaryModel = trim((string) config('services.gemini.model', 'gemini-3.5-flash-lite')) ?: 'gemini-3.5-flash-lite';
+            $candidateModels = array_values(array_unique([$primaryModel, 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.1-flash-lite']));
 
             $systemPrompt = "Sen Demirtaş Yapı Market'in Vetra ERP sistemindeki salt-okunur (read-only) Patron İş Zekâsı Asistanısın. "
                 . "Sana aşağıda veritabanından anlık çekilen GERÇEK ve GÜNCEL veriler JSON olarak veriliyor. "
