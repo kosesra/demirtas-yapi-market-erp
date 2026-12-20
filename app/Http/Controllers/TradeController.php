@@ -2,100 +2,179 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLogService;
 use App\Services\OrderCalculationService;
+use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class TradeController extends Controller
 {
-    public function index()
+    public function index(UnitConversionService $unitService)
     {
         $orders = DB::table('orders')
             ->join('accounts', 'orders.account_id', '=', 'accounts.id')
             ->join('warehouses', 'orders.warehouse_id', '=', 'warehouses.id')
-            ->select('orders.*', 'accounts.name as account_name', 'warehouses.name as warehouse_name')
+            ->leftJoin('users as creator', 'orders.created_by', '=', 'creator.id')
+            ->select(
+                'orders.*',
+                'accounts.name as account_name',
+                'accounts.code as account_code',
+                'warehouses.name as warehouse_name',
+                'creator.name as creator_name'
+            )
             ->orderByDesc('orders.id')
+            ->limit(100)
             ->get();
+
+        $orderItemsByOrder = DB::table('order_items')
+            ->join('products', 'order_items.product_id', '=', 'products.id')
+            ->whereIn('order_items.order_id', $orders->pluck('id'))
+            ->select(
+                'order_items.*',
+                'products.code as product_code',
+                'products.name as product_name',
+                'products.unit',
+                'products.sub_unit',
+                'products.conversion_rate',
+                'products.conversion_direction'
+            )
+            ->get()
+            ->groupBy('order_id');
 
         $waybills = DB::table('waybills')
             ->join('orders', 'waybills.order_id', '=', 'orders.id')
             ->join('accounts', 'orders.account_id', '=', 'accounts.id')
             ->select('waybills.*', 'orders.order_no', 'accounts.name as account_name')
             ->orderByDesc('waybills.id')
+            ->limit(100)
             ->get();
 
         $invoices = DB::table('invoices')
             ->join('accounts', 'invoices.account_id', '=', 'accounts.id')
             ->select('invoices.*', 'accounts.name as account_name')
             ->orderByDesc('invoices.id')
+            ->limit(100)
             ->get();
 
         $collections = DB::table('collections')
             ->join('accounts', 'collections.account_id', '=', 'accounts.id')
-            ->select('collections.*', 'accounts.name as account_name')
+            ->select('collections.*', 'accounts.name as account_name', 'accounts.code as account_code')
             ->orderByDesc('collections.id')
+            ->limit(100)
             ->get();
 
-        $customers = DB::table('accounts')->where('type', 'customer')->orderBy('name')->get();
-        $products = DB::table('products')->orderBy('name')->get();
-        $warehouses = DB::table('warehouses')->get();
+        $balances = DB::table('account_transactions')
+            ->select('account_id', DB::raw('COALESCE(SUM(debit - credit), 0) as balance'))
+            ->groupBy('account_id')
+            ->pluck('balance', 'account_id');
 
-        return view('trade.index', compact('orders', 'waybills', 'invoices', 'collections', 'customers', 'products', 'warehouses'));
+        $customers = DB::table('accounts')
+            ->where('type', 'customer')
+            ->orderBy('name')
+            ->get()
+            ->map(function ($c) use ($balances) {
+                $c->current_balance = round((float) ($balances[$c->id] ?? 0), 2);
+                return $c;
+            });
+
+        $warehouses = DB::table('warehouses')->orderBy('id')->get();
+        $stockByProductWarehouse = DB::table('stock_movements')
+            ->select('product_id', 'warehouse_id', DB::raw('COALESCE(SUM(quantity), 0) as qty'))
+            ->groupBy('product_id', 'warehouse_id')
+            ->get()
+            ->groupBy('product_id');
+
+        $products = DB::table('products')->orderBy('name')->get()->map(function ($p) use ($stockByProductWarehouse, $unitService) {
+            $whStocks = [];
+            foreach ($stockByProductWarehouse->get($p->id, collect()) as $row) {
+                $whStocks[(string) $row->warehouse_id] = round((float) $row->qty, 3);
+            }
+            $p->warehouse_stocks = $whStocks;
+            $p->unit_relation = $unitService->formatRelation($p);
+            return $p;
+        });
+
+        return view('trade.index', compact(
+            'orders',
+            'orderItemsByOrder',
+            'waybills',
+            'invoices',
+            'collections',
+            'customers',
+            'products',
+            'warehouses',
+            'unitService'
+        ));
     }
 
-    public function storeOrder(Request $request, OrderCalculationService $calcService)
+    public function storeOrder(Request $request, OrderCalculationService $calcService, UnitConversionService $unitService)
     {
         // Offline sipariş senkronizasyonunda aynı siparişin iki kez oluşmasını engelle (Idempotency)
-if ($request->filled('client_uuid')) {
-    $existingOrder = DB::table('orders')->where('client_uuid', $request->input('client_uuid'))->first();
-    if ($existingOrder) {
-        if ($request->wantsJson()) {
-            return response()->json([
-                'status' => 'already_synced',
-                'order_no' => $existingOrder->order_no,
-            ]);
-        }
-        $msg = $needsApproval
-            ? 'Müşteri risk limiti aşıldığı için sipariş PATRON ONAYINA düşürüldü!'
-            : 'Sipariş onaylandı ve sevkiyata hazır hale getirildi.';
+        if ($request->filled('client_uuid')) {
+            $existingOrder = DB::table('orders')->where('client_uuid', $request->input('client_uuid'))->first();
+            if ($existingOrder) {
+                $dupMsg = "Bu sipariş ({$existingOrder->order_no}) zaten sisteme aktarılmış (mükerrer kayıt engellendi).";
+                if ($request->wantsJson()) {
+                    return response()->json([
+                        'status' => 'already_synced',
+                        'order_id' => $existingOrder->id,
+                        'order_no' => $existingOrder->order_no,
+                        'message' => $dupMsg,
+                    ], 200);
+                }
 
-        if ($request->wantsJson()) {
-            return response()->json([
-                'status' => 'synced',
-                'message' => $msg,
-            ]);
+                return back()->with('success', $dupMsg);
+            }
         }
 
-        return back()->with('success', $msg);
-    }
-}
         $data = $request->validate([
             'account_id' => 'required|exists:accounts,id',
             'warehouse_id' => 'required|exists:warehouses,id',
             'general_discount_rate' => 'nullable|numeric|min:0|max:100',
+            'notes' => 'nullable|string|max:500',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|numeric|min:0.001',
+            'items.*.unit' => 'nullable|string|max:30',
             'items.*.discount_rate' => 'nullable|numeric|min:0|max:100',
         ]);
 
         $account = DB::table('accounts')->where('id', $data['account_id'])->first();
         if ($account->is_blocked) {
-            return back()->withErrors(['account_id' => "Bu cari hesap bloke edilmiştir ({$account->notes}). Sipariş açılamaz!"]);
+            $errMsg = "Bu cari hesap bloke edilmiştir ({$account->notes}). Sipariş açılamaz!";
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $errMsg, 'errors' => ['account_id' => [$errMsg]]], 422);
+            }
+            return back()->withErrors(['account_id' => $errMsg])->withInput();
         }
 
-        // Ürünlerin güncel satış fiyatı ve KDV oranını veritabanından çek
+        // Ürünlerin güncel satış fiyatı, KDV oranı ve seçilen birime göre ana birim miktarını hesapla
         $itemsForCalc = [];
-        foreach ($data['items'] as $row) {
-            $product = DB::table('products')->where('id', $row['product_id'])->first();
-            $itemsForCalc[] = [
-                'product_id' => $product->id,
-                'quantity' => $row['quantity'],
-                'unit_price' => $product->sale_price,
-                'discount_rate' => $row['discount_rate'] ?? 0,
-                'vat_rate' => $product->vat_rate,
-            ];
+        try {
+            foreach ($data['items'] as $row) {
+                $product = DB::table('products')->where('id', $row['product_id'])->first();
+                $enteredQty = (float) $row['quantity'];
+                $enteredUnit = trim((string) ($row['unit'] ?? $product->unit));
+                $baseQty = $unitService->toBaseQuantity($enteredQty, $enteredUnit, $product);
+
+                $itemsForCalc[] = [
+                    'product_id' => $product->id,
+                    'quantity' => $baseQty,
+                    'entered_unit' => $enteredUnit !== '' ? $enteredUnit : $product->unit,
+                    'entered_quantity' => $enteredQty,
+                    'unit_price' => (float) $product->sale_price,
+                    'discount_rate' => (float) ($row['discount_rate'] ?? 0),
+                    'vat_rate' => (int) $product->vat_rate,
+                ];
+            }
+        } catch (\InvalidArgumentException $e) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+            return back()->withErrors(['items' => $e->getMessage()])->withInput();
         }
 
         $result = $calcService->calculate($itemsForCalc, (float) ($data['general_discount_rate'] ?? 0));
@@ -112,10 +191,13 @@ if ($request->filled('client_uuid')) {
             }
         }
 
-        DB::transaction(function () use ($data, $result, $needsApproval,$request) {
+        $createdOrder = DB::transaction(function () use ($data, $result, $needsApproval, $request) {
+            $nextSeq = ((int) DB::table('orders')->max('id')) + 1;
+            $orderNo = 'SIP-' . now()->format('Y') . '-' . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+
             $orderId = DB::table('orders')->insertGetId([
-                'client_uuid' => $request->input('client_uuid'),
-                'order_no' => 'SIP-' . now()->format('Y') . '-' . str_pad((string) (DB::table('orders')->count() + 1), 4, '0', STR_PAD_LEFT),
+                'client_uuid' => $request->input('client_uuid') ?: null,
+                'order_no' => $orderNo,
                 'account_id' => $data['account_id'],
                 'warehouse_id' => $data['warehouse_id'],
                 'created_by' => Auth::id(),
@@ -125,6 +207,7 @@ if ($request->filled('client_uuid')) {
                 'discount_total' => $result['discount_total'],
                 'vat_total' => $result['vat_total'],
                 'grand_total' => $result['grand_total'],
+                'notes' => $data['notes'] ?? null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -134,6 +217,8 @@ if ($request->filled('client_uuid')) {
                     'order_id' => $orderId,
                     'product_id' => $line['product_id'],
                     'quantity' => $line['quantity'],
+                    'entered_unit' => $line['entered_unit'],
+                    'entered_quantity' => $line['entered_quantity'],
                     'shipped_quantity' => 0,
                     'unit_price' => $line['unit_price'],
                     'discount_rate' => $line['discount_rate'],
@@ -142,109 +227,204 @@ if ($request->filled('client_uuid')) {
                     'updated_at' => now(),
                 ]);
             }
+
+            AuditLogService::record('created', 'Order', $orderId, null, [
+                'order_no' => $orderNo,
+                'account_id' => $data['account_id'],
+                'status' => $needsApproval ? 'pending_approval' : 'approved',
+                'grand_total' => $result['grand_total'],
+                'line_count' => count($result['lines']),
+            ]);
+
+            return ['id' => $orderId, 'order_no' => $orderNo];
         });
 
         $msg = $needsApproval
-            ? 'Müşteri risk limiti aşıldığı için sipariş PATRON ONAYINA düşürüldü!'
-            : 'Sipariş onaylandı ve sevkiyata hazır hale getirildi.';
+            ? "Müşteri risk limiti aşıldığı için sipariş ({$createdOrder['order_no']}) PATRON ONAYINA düşürüldü!"
+            : "Sipariş ({$createdOrder['order_no']}) onaylandı ve sevkiyata hazır hale getirildi.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'status' => 'synced',
+                'order_id' => $createdOrder['id'],
+                'order_no' => $createdOrder['order_no'],
+                'needs_approval' => $needsApproval,
+                'grand_total' => $result['grand_total'],
+                'message' => $msg,
+            ], 201);
+        }
 
         return back()->with('success', $msg);
     }
 
     public function approveOrder(int $id)
     {
-        DB::table('orders')->where('id', $id)->update(['status' => 'approved', 'updated_at' => now()]);
-        return back()->with('success', 'Sipariş Patron tarafından onaylandı.');
+        $order = DB::table('orders')->where('id', $id)->firstOrFail();
+        if ($order->status !== 'pending_approval') {
+            return back()->withErrors(['order' => 'Yalnızca patron onayı bekleyen siparişler onaylanabilir.']);
+        }
+
+        DB::table('orders')->where('id', $id)->update([
+            'status' => 'approved',
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        AuditLogService::record('approved', 'Order', $id, ['status' => $order->status], ['status' => 'approved', 'order_no' => $order->order_no]);
+
+        return back()->with('success', "Sipariş ({$order->order_no}) Patron tarafından onaylandı.");
     }
 
-    public function shipOrder(Request $request, int $id)
+    public function rejectOrder(Request $request, int $id)
     {
         $order = DB::table('orders')->where('id', $id)->firstOrFail();
-        if (!in_array($order->status, ['approved', 'partially_shipped'])) {
-            return back()->withErrors(['order' => 'Bu sipariş sevk edilebilir durumda değil (Patron onayı bekliyor olabilir).']);
+        if ($order->status !== 'pending_approval') {
+            return back()->withErrors(['order' => 'Yalnızca patron onayı bekleyen siparişler reddedilebilir.']);
+        }
+
+        $reason = trim((string) $request->input('rejection_reason', 'Risk limiti aşımı nedeniyle Patron tarafından reddedildi.'));
+
+        DB::table('orders')->where('id', $id)->update([
+            'status' => 'rejected',
+            'rejection_reason' => $reason,
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        AuditLogService::record('rejected', 'Order', $id, ['status' => $order->status], [
+            'status' => 'rejected',
+            'order_no' => $order->order_no,
+            'rejection_reason' => $reason,
+        ]);
+
+        return back()->with('success', "Sipariş ({$order->order_no}) reddedildi.");
+    }
+
+    public function shipOrder(Request $request, int $id, UnitConversionService $unitService)
+    {
+        $order = DB::table('orders')->where('id', $id)->firstOrFail();
+        if (!in_array($order->status, ['approved', 'partially_shipped'], true)) {
+            return back()->withErrors(['order' => 'Bu sipariş sevk edilebilir durumda değil (Patron onayı bekliyor veya reddedilmiş olabilir).']);
         }
 
         $shipQuantities = $request->input('ship_qty', []);
+        $shipUnits = $request->input('ship_unit', []);
 
-        DB::transaction(function () use ($order, $shipQuantities) {
-            $items = DB::table('order_items')->where('order_id', $order->id)->get();
-            $hasAnyShipment = false;
+        try {
+            $waybillNo = DB::transaction(function () use ($order, $shipQuantities, $shipUnits, $unitService) {
+                $items = DB::table('order_items')
+                    ->join('products', 'order_items.product_id', '=', 'products.id')
+                    ->where('order_items.order_id', $order->id)
+                    ->select('order_items.*', 'products.name as product_name', 'products.unit', 'products.sub_unit', 'products.conversion_rate', 'products.conversion_direction')
+                    ->get();
 
-            $waybillId = DB::table('waybills')->insertGetId([
-                'waybill_no' => 'IRS-' . now()->format('Y') . '-' . str_pad((string) (DB::table('waybills')->count() + 1), 4, '0', STR_PAD_LEFT),
-                'order_id' => $order->id,
-                'warehouse_id' => $order->warehouse_id,
-                'created_by' => Auth::id(),
-                'shipment_date' => now()->toDateString(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+                $hasAnyShipment = false;
+                $nextSeq = ((int) DB::table('waybills')->max('id')) + 1;
+                $waybillNo = 'IRS-' . now()->format('Y') . '-' . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
 
-            foreach ($items as $item) {
-                $qtyToShip = (float) ($shipQuantities[$item->id] ?? 0);
-                $remaining = (float) ($item->quantity - $item->shipped_quantity);
-
-                if ($qtyToShip <= 0) continue;
-                if ($qtyToShip > $remaining) {
-                    throw new \RuntimeException("Sevk miktarı kalan sipariş miktarından ({$remaining}) fazla olamaz!");
-                }
-
-                // Depoda yeterli stok var mı kontrol et
-                $availableStock = (float) DB::table('stock_movements')
-                    ->where('product_id', $item->product_id)
-                    ->where('warehouse_id', $order->warehouse_id)
-                    ->sum('quantity');
-
-                if ($availableStock < $qtyToShip) {
-                    throw new \RuntimeException("Depoda yetersiz stok! Mevcut stok: {$availableStock}");
-                }
-
-                $hasAnyShipment = true;
-
-                DB::table('waybill_items')->insert([
-                    'waybill_id' => $waybillId,
-                    'order_item_id' => $item->id,
-                    'product_id' => $item->product_id,
-                    'quantity' => $qtyToShip,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                DB::table('order_items')->where('id', $item->id)->increment('shipped_quantity', $qtyToShip);
-
-                // Depodan stok düş
-                DB::table('stock_movements')->insert([
-                    'product_id' => $item->product_id,
+                $waybillId = DB::table('waybills')->insertGetId([
+                    'waybill_no' => $waybillNo,
+                    'order_id' => $order->id,
                     'warehouse_id' => $order->warehouse_id,
-                    'type' => 'sale',
-                    'quantity' => -$qtyToShip,
-                    'reference_type' => 'Waybill',
-                    'reference_id' => $waybillId,
-                    'description' => "İrsaliye sevkiyatı ({$order->order_no})",
                     'created_by' => Auth::id(),
-                    'movement_date' => now(),
+                    'shipment_date' => now()->toDateString(),
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-            }
 
-            if (!$hasAnyShipment) {
-                throw new \RuntimeException('Sevk edilecek en az bir kalem için miktar girmelisiniz.');
-            }
+                foreach ($items as $item) {
+                    $rawQty = (float) ($shipQuantities[$item->id] ?? 0);
+                    if ($rawQty <= 0) {
+                        continue;
+                    }
 
-            // Siparişin tamamı sevk edildi mi kontrol et
-            $unshippedCount = DB::table('order_items')
-                ->where('order_id', $order->id)
-                ->whereRaw('shipped_quantity < quantity')
-                ->count();
+                    $selectedUnit = $shipUnits[$item->id] ?? $item->unit;
+                    $productObj = (object) [
+                        'name' => $item->product_name,
+                        'unit' => $item->unit,
+                        'sub_unit' => $item->sub_unit,
+                        'conversion_rate' => $item->conversion_rate,
+                        'conversion_direction' => $item->conversion_direction,
+                    ];
 
-            DB::table('orders')->where('id', $order->id)->update([
-                'status' => $unshippedCount === 0 ? 'completed' : 'partially_shipped',
-                'updated_at' => now(),
-            ]);
-        });
+                    $qtyToShip = $unitService->toBaseQuantity($rawQty, $selectedUnit, $productObj);
+                    $remaining = round((float) $item->quantity - (float) $item->shipped_quantity, 3);
 
-        return back()->with('success', 'İrsaliye oluşturuldu ve stoktan düşüldü.');
+                    if ($qtyToShip > $remaining + 0.001) {
+                        throw new \RuntimeException("{$item->product_name} için sevk miktarı (" . $unitService->formatDualQuantity($qtyToShip, $productObj) . ") kalan miktardan (" . $unitService->formatDualQuantity($remaining, $productObj) . ") fazla olamaz!");
+                    }
+
+                    $availableStock = round((float) DB::table('stock_movements')
+                        ->where('product_id', $item->product_id)
+                        ->where('warehouse_id', $order->warehouse_id)
+                        ->sum('quantity'), 3);
+
+                    if ($availableStock + 0.0001 < $qtyToShip) {
+                        throw new \RuntimeException("{$item->product_name} için depoda yetersiz stok! Mevcut: " . $unitService->formatDualQuantity($availableStock, $productObj) . ", İstenen: " . $unitService->formatDualQuantity($qtyToShip, $productObj));
+                    }
+
+                    $hasAnyShipment = true;
+
+                    DB::table('waybill_items')->insert([
+                        'waybill_id' => $waybillId,
+                        'order_item_id' => $item->id,
+                        'product_id' => $item->product_id,
+                        'quantity' => $qtyToShip,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    DB::table('order_items')->where('id', $item->id)->update([
+                        'shipped_quantity' => round((float) $item->shipped_quantity + $qtyToShip, 3),
+                        'updated_at' => now(),
+                    ]);
+
+                    DB::table('stock_movements')->insert([
+                        'product_id' => $item->product_id,
+                        'warehouse_id' => $order->warehouse_id,
+                        'type' => 'sale',
+                        'quantity' => -$qtyToShip,
+                        'reference_type' => 'Waybill',
+                        'reference_id' => $waybillId,
+                        'description' => "İrsaliye sevkiyatı ({$waybillNo} / {$order->order_no})",
+                        'created_by' => Auth::id(),
+                        'movement_date' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                if (!$hasAnyShipment) {
+                    throw new \RuntimeException('Sevk edilecek en az bir kalem için miktar girmelisiniz.');
+                }
+
+                $unshippedCount = DB::table('order_items')
+                    ->where('order_id', $order->id)
+                    ->whereRaw('shipped_quantity < quantity - 0.0005')
+                    ->count();
+
+                $newStatus = $unshippedCount === 0 ? 'completed' : 'partially_shipped';
+
+                DB::table('orders')->where('id', $order->id)->update([
+                    'status' => $newStatus,
+                    'updated_at' => now(),
+                ]);
+
+                AuditLogService::record('created', 'Waybill', $waybillId, null, [
+                    'waybill_no' => $waybillNo,
+                    'order_no' => $order->order_no,
+                    'order_status' => $newStatus,
+                ]);
+
+                return $waybillNo;
+            });
+        } catch (\RuntimeException|\InvalidArgumentException $e) {
+            return back()->withErrors(['order' => $e->getMessage()]);
+        }
+
+        return back()->with('success', "İrsaliye ({$waybillNo}) oluşturuldu ve stoktan düşüldü.");
     }
 
     public function createInvoiceFromWaybill(int $waybillId, OrderCalculationService $calcService)
@@ -261,28 +441,34 @@ if ($request->filled('client_uuid')) {
             ->select('waybill_items.product_id', 'waybill_items.quantity', 'order_items.unit_price', 'order_items.discount_rate', 'order_items.vat_rate')
             ->get();
 
-        $calcLines = $wItems->map(fn($i) => (array) $i)->toArray();
+        $calcLines = $wItems->map(fn ($i) => (array) $i)->toArray();
         $totals = $calcService->calculate($calcLines, (float) $order->general_discount_rate);
 
-        DB::transaction(function () use ($waybill, $order, $totals) {
-            $invoiceNo = 'GIB' . now()->format('Y') . str_pad((string) (DB::table('invoices')->count() + 1), 9, '0', STR_PAD_LEFT);
+        $invoiceNo = DB::transaction(function () use ($waybill, $order, $totals) {
+            $nextSeq = ((int) DB::table('invoices')->max('id')) + 1;
+            $invoiceNo = 'GIB' . now()->format('Y') . str_pad((string) $nextSeq, 9, '0', STR_PAD_LEFT);
+            $ettnUuid = (string) Str::uuid();
 
-            DB::table('invoices')->insert([
+            $invoiceId = DB::table('invoices')->insertGetId([
                 'invoice_no' => $invoiceNo,
+                'ettn_uuid' => $ettnUuid,
                 'order_id' => $order->id,
                 'waybill_id' => $waybill->id,
                 'account_id' => $order->account_id,
+                'general_discount_rate' => $order->general_discount_rate,
                 'subtotal' => $totals['subtotal'],
                 'discount_total' => $totals['discount_total'],
                 'vat_total' => $totals['vat_total'],
                 'grand_total' => $totals['grand_total'],
+                'currency' => 'TRY',
+                'exchange_rate' => 1.0000,
                 'invoice_date' => now()->toDateString(),
                 'due_date' => now()->addDays(30)->toDateString(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            DB::table('waybills')->where('id', $waybill->id)->update(['is_invoiced' => true]);
+            DB::table('waybills')->where('id', $waybill->id)->update(['is_invoiced' => true, 'updated_at' => now()]);
 
             // Müşterinin cari hesabını borçlandır!
             DB::table('account_transactions')->insert([
@@ -299,23 +485,59 @@ if ($request->filled('client_uuid')) {
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            AuditLogService::record('created', 'Invoice', $invoiceId, null, [
+                'invoice_no' => $invoiceNo,
+                'waybill_no' => $waybill->waybill_no,
+                'account_id' => $order->account_id,
+                'grand_total' => $totals['grand_total'],
+            ]);
+
+            return $invoiceNo;
         });
 
-        return back()->with('success', 'Fatura kesildi ve müşteri cari hesabı borçlandırıldı.');
+        return back()->with('success', "Fatura ({$invoiceNo}) kesildi ve müşteri cari hesabı borçlandırıldı.");
     }
 
-    public function downloadUblXml(int $invoiceId)
+    public function downloadUblXml(int $invoiceId, OrderCalculationService $calcService, UnitConversionService $unitService)
     {
         $invoice = DB::table('invoices')->where('id', $invoiceId)->firstOrFail();
+        $order = DB::table('orders')->where('id', $invoice->order_id)->first();
         $account = DB::table('accounts')->where('id', $invoice->account_id)->first();
-        $items = DB::table('waybill_items')
+
+        $rawItems = DB::table('waybill_items')
             ->join('order_items', 'waybill_items.order_item_id', '=', 'order_items.id')
             ->join('products', 'waybill_items.product_id', '=', 'products.id')
             ->where('waybill_items.waybill_id', $invoice->waybill_id)
-            ->select('products.name', 'products.code', 'waybill_items.quantity', 'order_items.unit_price', 'order_items.vat_rate')
-            ->get();
+            ->select(
+                'products.id as product_id',
+                'products.name',
+                'products.code',
+                'products.unit',
+                'waybill_items.quantity',
+                'order_items.unit_price',
+                'order_items.discount_rate',
+                'order_items.vat_rate'
+            )
+            ->get()
+            ->map(fn ($i) => (array) $i)
+            ->toArray();
 
-        $xml = view('trade.ubl_xml', compact('invoice', 'account', 'items'))->render();
+        $generalDiscountRate = (float) ($invoice->general_discount_rate ?? ($order->general_discount_rate ?? 0));
+        $calc = $calcService->calculate($rawItems, $generalDiscountRate);
+
+        $ettnUuid = $invoice->ettn_uuid ?: (string) Str::uuid();
+        if (!$invoice->ettn_uuid) {
+            DB::table('invoices')->where('id', $invoice->id)->update(['ettn_uuid' => $ettnUuid]);
+        }
+
+        $xml = view('trade.ubl_xml', [
+            'invoice' => $invoice,
+            'ettnUuid' => $ettnUuid,
+            'account' => $account,
+            'calc' => $calc,
+            'unitService' => $unitService,
+        ])->render();
 
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
@@ -335,10 +557,11 @@ if ($request->filled('client_uuid')) {
             'description' => 'nullable|string|max:255',
         ]);
 
-        DB::transaction(function () use ($data) {
-            $receiptNo = 'TAH-' . now()->format('Y') . '-' . str_pad((string) (DB::table('collections')->count() + 1), 4, '0', STR_PAD_LEFT);
+        $receiptNo = DB::transaction(function () use ($data) {
+            $nextSeq = ((int) DB::table('collections')->max('id')) + 1;
+            $receiptNo = 'TAH-' . now()->format('Y') . '-' . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
 
-            DB::table('collections')->insert([
+            $collectionId = DB::table('collections')->insertGetId([
                 'receipt_no' => $receiptNo,
                 'account_id' => $data['account_id'],
                 'method' => $data['method'],
@@ -352,7 +575,13 @@ if ($request->filled('client_uuid')) {
                 'updated_at' => now(),
             ]);
 
-            // Müşteri carisini alacaklandır (borcunu düş)
+            $methodLabels = [
+                'cash' => 'Nakit',
+                'bank_transfer' => 'Havale/EFT',
+                'credit_card' => 'Kredi Kartı',
+                'check' => 'Çek',
+            ];
+
             DB::table('account_transactions')->insert([
                 'account_id' => $data['account_id'],
                 'type' => 'collection',
@@ -362,13 +591,23 @@ if ($request->filled('client_uuid')) {
                 'currency' => 'TRY',
                 'exchange_rate' => 1.0000,
                 'transaction_date' => $data['collection_date'],
-                'due_date' => $data['check_due_date'] ?? $data['collection_date'],
-                'description' => "Tahsilat ({$data['method']}) " . ($data['check_bank_no'] ?? ''),
+                'due_date' => $data['method'] === 'check' ? $data['check_due_date'] : $data['collection_date'],
+                'description' => trim("Tahsilat ({$methodLabels[$data['method']]}) " . ($data['check_bank_no'] ?? '') . ' ' . ($data['description'] ?? '')),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            AuditLogService::record('created', 'Collection', $collectionId, null, [
+                'receipt_no' => $receiptNo,
+                'account_id' => $data['account_id'],
+                'method' => $data['method'],
+                'amount' => $data['amount'],
+                'check_due_date' => $data['method'] === 'check' ? $data['check_due_date'] : null,
+            ]);
+
+            return $receiptNo;
         });
 
-        return back()->with('success', 'Tahsilat kaydedildi ve müşteri bakiyesinden düşüldü.');
+        return back()->with('success', "Tahsilat ({$receiptNo}) kaydedildi ve müşteri bakiyesinden düşüldü.");
     }
 }

@@ -35,17 +35,40 @@
     <div class="col-md-3">
         <div class="card border-0 shadow-sm bg-primary text-white">
             <div class="card-body">
-                <div class="small opacity-75">Açılış Alacak Toplamı (TL)</div>
+                <div class="small opacity-75">Güncel Müşteri Alacakları (TL)</div>
                 <div class="fs-4 fw-bold">₺{{ number_format($summary['total_receivable_try'], 2, ',', '.') }}</div>
+            </div>
+        </div>
+    </div>
+    @else
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-warning text-dark">
+            <div class="card-body">
+                <div class="small">Kritik Stok Altındaki Ürün</div>
+                <div class="fs-3 fw-bold">{{ $summary['critical_stock_count'] }}</div>
             </div>
         </div>
     </div>
     @endif
 </div>
 
+@if($summary['pending_approvals'] > 0 && auth()->user()->hasRole('patron'))
+<div class="alert alert-danger d-flex justify-content-between align-items-center">
+    <div><strong>Risk Limiti Onayı Bekliyor:</strong> <strong>{{ $summary['pending_approvals'] }}</strong> adet sipariş Patron onayınızı bekliyor.</div>
+    <a href="{{ route('trade.index') }}" class="btn btn-sm btn-danger">Siparişleri İncele</a>
+</div>
+@endif
+
+@if($summary['critical_stock_count'] > 0)
+<div class="alert alert-info d-flex justify-content-between align-items-center">
+    <div><strong>Kritik Stok Uyarısı:</strong> <strong>{{ $summary['critical_stock_count'] }}</strong> ürün kritik stok seviyesinin altında.</div>
+    <a href="{{ route('products.index', ['critical_only' => 1]) }}" class="btn btn-sm btn-outline-primary">Kritik Ürünleri Gör</a>
+</div>
+@endif
+
 @if($summary['blocked_count'] > 0)
 <div class="alert alert-warning">
-    <strong>Dikkat:</strong> Eski kayıtlardan aktarılan <strong>{{ $summary['blocked_count'] }}</strong> cari hesap (Konkordato / Kapalı hesap notu nedeniyle) satışa bloke edilmiştir.
+    <strong>Dikkat:</strong> <strong>{{ $summary['blocked_count'] }}</strong> cari hesap (Konkordato / Kapalı hesap notu nedeniyle) satışa bloke edilmiştir.
 </div>
 @endif
 @endsection
