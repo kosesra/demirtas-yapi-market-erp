@@ -283,7 +283,8 @@ class TradeController extends Controller
     {
         $order = DB::table('orders')->where('id', $id)->firstOrFail();
         if ($order->status !== 'pending_approval') {
-            return back()->withErrors(['order' => 'Yalnızca patron onayı bekleyen siparişler onaylanabilir.']);
+            $err = 'Yalnızca patron onayı bekleyen siparişler onaylanabilir.';
+            return request()->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['order' => $err]);
         }
 
         DB::table('orders')->where('id', $id)->update([
@@ -295,14 +296,16 @@ class TradeController extends Controller
 
         AuditLogService::record('approved', 'Order', $id, ['status' => $order->status], ['status' => 'approved', 'order_no' => $order->order_no]);
 
-        return back()->with('success', "Sipariş ({$order->order_no}) Patron tarafından onaylandı.");
+        $msg = "Sipariş ({$order->order_no}) Patron tarafından onaylandı.";
+        return request()->wantsJson() ? response()->json(['status' => 'ok', 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function rejectOrder(Request $request, int $id)
     {
         $order = DB::table('orders')->where('id', $id)->firstOrFail();
         if ($order->status !== 'pending_approval') {
-            return back()->withErrors(['order' => 'Yalnızca patron onayı bekleyen siparişler reddedilebilir.']);
+            $err = 'Yalnızca patron onayı bekleyen siparişler reddedilebilir.';
+            return $request->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['order' => $err]);
         }
 
         $reason = trim((string) $request->input('rejection_reason', 'Risk limiti aşımı nedeniyle Patron tarafından reddedildi.'));
@@ -321,14 +324,16 @@ class TradeController extends Controller
             'rejection_reason' => $reason,
         ]);
 
-        return back()->with('success', "Sipariş ({$order->order_no}) reddedildi.");
+        $msg = "Sipariş ({$order->order_no}) reddedildi.";
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function shipOrder(Request $request, int $id, UnitConversionService $unitService)
     {
         $order = DB::table('orders')->where('id', $id)->firstOrFail();
         if (!in_array($order->status, ['approved', 'partially_shipped'], true)) {
-            return back()->withErrors(['order' => 'Bu sipariş sevk edilebilir durumda değil (Patron onayı bekliyor veya reddedilmiş olabilir).']);
+            $err = 'Bu sipariş sevk edilebilir durumda değil (Patron onayı bekliyor veya reddedilmiş olabilir).';
+            return $request->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['order' => $err]);
         }
 
         $shipQuantities = $request->input('ship_qty', []);
@@ -443,17 +448,21 @@ class TradeController extends Controller
                 return $waybillNo;
             });
         } catch (\RuntimeException|\InvalidArgumentException $e) {
-            return back()->withErrors(['order' => $e->getMessage()]);
+            return $request->wantsJson()
+                ? response()->json(['message' => $e->getMessage()], 422)
+                : back()->withErrors(['order' => $e->getMessage()]);
         }
 
-        return back()->with('success', "İrsaliye ({$waybillNo}) oluşturuldu ve stoktan düşüldü.");
+        $msg = "İrsaliye ({$waybillNo}) oluşturuldu ve stoktan düşüldü.";
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'waybill_no' => $waybillNo, 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function createInvoiceFromWaybill(int $waybillId, OrderCalculationService $calcService)
     {
         $waybill = DB::table('waybills')->where('id', $waybillId)->firstOrFail();
         if ($waybill->is_invoiced) {
-            return back()->withErrors(['waybill' => 'Bu irsaliye zaten faturalandırılmış.']);
+            $err = 'Bu irsaliye zaten faturalandırılmış.';
+            return request()->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['waybill' => $err]);
         }
 
         $order = DB::table('orders')->where('id', $waybill->order_id)->first();
@@ -518,7 +527,8 @@ class TradeController extends Controller
             return $invoiceNo;
         });
 
-        return back()->with('success', "Fatura ({$invoiceNo}) kesildi ve müşteri cari hesabı borçlandırıldı.");
+        $msg = "Fatura ({$invoiceNo}) kesildi ve müşteri cari hesabı borçlandırıldı.";
+        return request()->wantsJson() ? response()->json(['status' => 'ok', 'invoice_no' => $invoiceNo, 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function downloadUblXml(int $invoiceId, OrderCalculationService $calcService, UnitConversionService $unitService)
@@ -630,6 +640,7 @@ class TradeController extends Controller
             return $receiptNo;
         });
 
-        return back()->with('success', "Tahsilat ({$receiptNo}) kaydedildi ve müşteri bakiyesinden düşüldü.");
+        $msg = "Tahsilat ({$receiptNo}) kaydedildi ve müşteri bakiyesinden düşüldü.";
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'receipt_no' => $receiptNo, 'message' => $msg]) : back()->with('success', $msg);
     }
 }

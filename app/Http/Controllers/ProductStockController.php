@@ -140,7 +140,7 @@ class ProductStockController extends Controller
         try {
             $baseQty = $unitService->toBaseQuantity((float) $data['quantity'], $selectedUnit, $product);
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['unit' => $e->getMessage()]);
+            return $request->wantsJson() ? response()->json(['message' => $e->getMessage()], 422) : back()->withErrors(['unit' => $e->getMessage()]);
         }
 
         $currentStock = round((float) DB::table('stock_movements')
@@ -149,9 +149,8 @@ class ProductStockController extends Controller
             ->sum('quantity'), 3);
 
         if ($currentStock + 0.0001 < $baseQty) {
-            return back()->withErrors([
-                'quantity' => 'Kaynak depoda yetersiz stok! Mevcut: ' . $unitService->formatDualQuantity($currentStock, $product) . ', İstenen: ' . $unitService->formatDualQuantity($baseQty, $product),
-            ]);
+            $err = 'Kaynak depoda yetersiz stok! Mevcut: ' . $unitService->formatDualQuantity($currentStock, $product) . ', İstenen: ' . $unitService->formatDualQuantity($baseQty, $product);
+            return $request->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['quantity' => $err]);
         }
 
         $unitNote = ($selectedUnit !== '' && mb_strtolower($selectedUnit) !== mb_strtolower($product->unit))
@@ -196,7 +195,8 @@ class ProductStockController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Depolar arası stok transferi kaydedildi: ' . $unitService->formatDualQuantity($baseQty, $product));
+        $msg = 'Depolar arası stok transferi kaydedildi: ' . $unitService->formatDualQuantity($baseQty, $product);
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function adjust(Request $request, UnitConversionService $unitService)
@@ -216,7 +216,7 @@ class ProductStockController extends Controller
         try {
             $baseQty = $unitService->toBaseQuantity((float) $data['quantity'], $selectedUnit, $product);
         } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['unit' => $e->getMessage()]);
+            return $request->wantsJson() ? response()->json(['message' => $e->getMessage()], 422) : back()->withErrors(['unit' => $e->getMessage()]);
         }
 
         $signedQty = $data['type'] === 'adjustment_out' ? -$baseQty : $baseQty;
@@ -228,7 +228,8 @@ class ProductStockController extends Controller
                 ->where('warehouse_id', $data['warehouse_id'])
                 ->sum('quantity'), 3);
             if ($currentStock + 0.0001 < abs($signedQty)) {
-                return back()->withErrors(['quantity' => 'Depoda düşülecek kadar stok yok! Mevcut: ' . $unitService->formatDualQuantity($currentStock, $product)]);
+                $err = 'Depoda düşülecek kadar stok yok! Mevcut: ' . $unitService->formatDualQuantity($currentStock, $product);
+                return $request->wantsJson() ? response()->json(['message' => $err], 422) : back()->withErrors(['quantity' => $err]);
             }
         }
 
@@ -257,7 +258,8 @@ class ProductStockController extends Controller
             'unit' => $product->unit,
         ]);
 
-        return back()->with('success', 'Stok hareketi kaydedildi: ' . ($signedQty >= 0 ? '+' : '-') . $unitService->formatDualQuantity(abs($signedQty), $product));
+        $msg = 'Stok hareketi kaydedildi: ' . ($signedQty >= 0 ? '+' : '-') . $unitService->formatDualQuantity(abs($signedQty), $product);
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function movements(int $id, UnitConversionService $unitService)

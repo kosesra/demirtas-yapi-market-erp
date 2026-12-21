@@ -174,7 +174,8 @@ class AccountController extends Controller
             'exchange_rate' => $rate,
         ]);
 
-        return back()->with('success', "Ödeme ({$docNo}) kaydedildi.");
+        $msg = "Ödeme ({$docNo}) kaydedildi.";
+        return $request->wantsJson() ? response()->json(['status' => 'ok', 'document_no' => $docNo, 'message' => $msg]) : back()->with('success', $msg);
     }
 
     public function exportPdf(int $id, TcmbCurrencyService $tcmb)

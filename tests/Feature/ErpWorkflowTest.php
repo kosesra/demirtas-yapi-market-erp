@@ -472,4 +472,32 @@ class ErpWorkflowTest extends TestCase
         );
         $this->assertTrue($hasCsrf, 'Web middleware grubunda CSRF doğrulaması aktif olmalıdır.');
     }
+
+    public function test_mobile_api_full_erp_endpoints_and_role_restrictions(): void
+    {
+        $patronToken = $this->postJson('/api/auth/login', [
+            'email' => 'patron@test.local',
+            'password' => '12345678',
+        ])->assertStatus(200)->json('token');
+
+        $satisciToken = $this->postJson('/api/auth/login', [
+            'email' => 'satisci@test.local',
+            'password' => '12345678',
+        ])->assertStatus(200)->json('token');
+
+        // Patron tüm ERP mobil API uçlarına erişebilmeli
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/dashboard')->assertStatus(200)->assertJsonStructure(['stats', 'tcmb_eur']);
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/trade')->assertStatus(200)->assertJsonStructure(['orders', 'waybills', 'invoices', 'collections']);
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/aging')->assertStatus(200)->assertJsonStructure(['totals_try', 'rows']);
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/import-report')->assertStatus(200)->assertJsonStructure(['counts', 'logs']);
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/patron')->assertStatus(200)->assertJsonStructure(['metrics', 'overdue_summary', 'cash_flow']);
+        $this->withHeader('Authorization', 'Bearer ' . $patronToken)->getJson('/api/audit-logs')->assertStatus(200)->assertJsonStructure(['logs']);
+
+        // Satışçı yetkisiz mobil uçlara erişememeli (RBAC sunucu tarafında aktif)
+        $this->withHeader('Authorization', 'Bearer ' . $satisciToken)->getJson('/api/patron')->assertStatus(403);
+        $this->withHeader('Authorization', 'Bearer ' . $satisciToken)->getJson('/api/aging')->assertStatus(403);
+        $this->withHeader('Authorization', 'Bearer ' . $satisciToken)->getJson('/api/audit-logs')->assertStatus(403);
+        $this->withHeader('Authorization', 'Bearer ' . $satisciToken)->getJson('/api/dashboard')->assertStatus(200);
+        $this->withHeader('Authorization', 'Bearer ' . $satisciToken)->getJson('/api/trade')->assertStatus(200);
+    }
 }
